@@ -47,18 +47,18 @@ import {
 } from './ui';
 import {
   ArrowRight, ArrowUpDown, Bell, BellOff, Bluetooth, CalendarDays, Check, CheckCircle2,
-  ArrowDownUp, ChevronUp, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Clock3, Edit3, Lock, NotebookPen, File as FileIcon, FilePlus2, Flame, FolderOpen, Layers, LibraryBig,
+  ArrowDownAZ, ArrowDownZA, GripVertical, ArrowDownUp, ChevronUp, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Clock3, Edit3, Lock, NotebookPen, File as FileIcon, FilePlus2, Flame, FolderOpen, Layers, LibraryBig,
   CalendarClock, HelpCircle, Repeat, Trophy, Minus, Moon, MoreHorizontal, Palette, PenLine, Play, Plus, QrCode, RefreshCw, Settings2,
   Share2, Sparkles, Star, Sun, Tag, Target, Trash2, TrendingUp, Upload, X
 } from 'lucide-react-native';
 
 const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce'];
 const LIBRARY_SORTS=[
-  ['recent','Son açılan'],
-  ['newest','Yeni eklenen'],
-  ['az','A–Z'],
-  ['za','Z–A'],
-  ['manual','Elle sırala'],
+  ['recent','Son açılan',Clock3],
+  ['newest','Yeni eklenen',CalendarDays],
+  ['az','A–Z',ArrowDownAZ],
+  ['za','Z–A',ArrowDownZA],
+  ['manual','Elle sırala',GripVertical],
 ];
 const libraryNameOrder=new Intl.Collator('tr',{numeric:true,sensitivity:'base'});
 const STUDY_PATHS=[
@@ -420,6 +420,42 @@ function CategoryTrash({name,onPress}){
     style={({pressed})=>[{width:44,height:44,alignItems:'center',justifyContent:'center'},pressed&&styles.pressed]}>
     <Trash2 size={19} color={colors.dangerInk}/>
   </Pressable>;
+}
+
+function ShelfSortMenu({anchor,value,onSelect,onClose}){
+  const {c:colors,s:styles}=useTheme();
+  const {width,height}=useWindowDimensions();
+  const insets=useSafeAreaInsets();
+  const menuWidth=Math.min(242,width-insets.left-insets.right-24);
+  const left=Math.max(insets.left+12,Math.min(anchor.right,width-insets.right-12)-menuWidth);
+  const below=height-insets.bottom-anchor.bottom-20;
+  const above=anchor.top-insets.top-20;
+  const openUp=below<260&&above>below;
+  const placement=openUp?{bottom:height-anchor.top+8}:{top:anchor.bottom+8};
+  return <Modal transparent statusBarTranslucent visible onRequestClose={onClose}
+    supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']}>
+    <Pressable style={[StyleSheet.absoluteFill,{backgroundColor:'rgba(15,8,30,.12)'}]}
+      accessibilityLabel="Sıralamayı kapat" onPress={onClose}/>
+    <EntryMotion from={openUp?'bottom':'top'} style={[styles.card,placement,{
+      position:'absolute',left,width:menuWidth,maxHeight:openUp?above:below,
+      padding:6,borderRadius:19,borderBottomWidth:3,boxShadow:'0 8px 24px rgba(12,5,30,.26)'
+    }]}>
+      <ScrollView bounces={false} contentContainerStyle={{gap:2}}>
+        {LIBRARY_SORTS.map(([id,label,Icon])=>{
+          const selected=value===id;
+          return <Pressable key={id} accessibilityRole="button" accessibilityState={{selected}}
+            onPress={()=>onSelect(id)} style={({pressed})=>({
+              flexDirection:'row',alignItems:'center',gap:12,minHeight:46,paddingHorizontal:12,
+              paddingVertical:8,borderRadius:13,backgroundColor:pressed||selected?colors.lavender:'transparent'
+            })}>
+            <Icon size={19} color={selected?colors.plum:colors.muted}/>
+            <Text style={[styles.field,{flex:1,color:selected?colors.plum:colors.ink}]}>{label}</Text>
+            {selected&&<Check size={18} strokeWidth={3} color={colors.plum}/>}
+          </Pressable>;
+        })}
+      </ScrollView>
+    </EntryMotion>
+  </Modal>;
 }
 
 function FloatingPanel({title,onClose,children,footer,revealBackground=false,bottom=false}){
@@ -1288,7 +1324,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const [optBook,setOptBook]=useState(null);
   const [photoSetup,setPhotoSetup]=useState(null);
   const [libraryKind,setLibraryKind]=useState('book');
-  const [showLibrarySort,setShowLibrarySort]=useState(false);
+  const sortButton=useRef(null);
+  const [sortAnchor,setSortAnchor]=useState(null);
   const [draggingShelf,setDraggingShelf]=useState(false);
   const shelfLayouts=useRef(new Map());
   const [shelfPage,setShelfPage]=useState(0);
@@ -1305,6 +1342,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const progressScroll=useRef(null);
   const libraryPosition=useRef({contentY:0,shelfY:0});
   const {width,height}=useWindowDimensions();
+  useEffect(()=>{setSortAnchor(null);},[width,height]);
   const wide=width>height||width>=680;
   const [gridWidth,setGridWidth]=useState(0);
   const gridGap=layout.coverGrid.gap;
@@ -2146,7 +2184,10 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       </ScrollView>
       {!!libraryBooks.length&&<View style={{borderLeftWidth:1,borderColor:tc.edge,marginLeft:8,paddingLeft:6}}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Sırala, ${librarySortLabel}`}
-          accessibilityState={{expanded:showLibrarySort}} onPress={()=>setShowLibrarySort(true)}
+          ref={sortButton} accessibilityState={{expanded:!!sortAnchor}}
+          onPress={()=>sortButton.current?.measureInWindow((x,y,w,h)=>{
+            setSortAnchor({right:x+w,top:y,bottom:y+h});
+          })}
           style={({pressed})=>[{minWidth:44,minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:6},pressed&&ts.pressed]}>
           <ArrowDownUp size={18} color={tc.plum}/>
           {width>=760&&<Text style={ts.field}>Sırala</Text>}
@@ -2964,17 +3005,14 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         </ScrollView>
       </View>
     </Modal>
-    {showLibrarySort&&<FloatingPanel title="Sıralama" onClose={()=>setShowLibrarySort(false)}>
-        {LIBRARY_SORTS.map(([id,label])=><Button key={id} title={label} icon={id===librarySort?Check:undefined} selected={id===librarySort}
-          onPress={()=>{
-            if(id!==librarySort){
-              saveSettings({librarySort:{...data.settings?.librarySort,[libraryKind]:id}});
-              setShelfPage(0);
-              refresh(dashboard());
-            }
-            setShowLibrarySort(false);
-          }}/>)}
-    </FloatingPanel>}
+    {sortAnchor&&<ShelfSortMenu anchor={sortAnchor} value={librarySort} onClose={()=>setSortAnchor(null)}
+      onSelect={id=>{
+        setSortAnchor(null);
+        if(id===librarySort)return;
+        saveSettings({librarySort:{...data.settings?.librarySort,[libraryKind]:id}});
+        setShelfPage(0);
+        refresh(dashboard());
+      }}/>}
     {categoriesOpen&&!form&&<FloatingPanel title="Kategorileri yönet" onClose={closeCategories}>
       {tourPanel==='categories'&&<DuriTourDetail step={tourStop} onNext={closeCategories}
         message={categoryKind==='tag'?'Şu an Alt kategoriler sekmesindesin. Buraya eklediğin TYT gibi bir seçenek, kitap veya hedef eklerken farklı derslerde karşına çıkar.':undefined}/>}
