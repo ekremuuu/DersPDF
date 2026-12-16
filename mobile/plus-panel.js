@@ -97,7 +97,8 @@ function makeStyles(u,wide){
     card:{flexGrow:wide?1:0,minWidth:0,borderRadius:n(18),borderWidth:2.5,borderBottomWidth:5,paddingHorizontal:n(13),paddingTop:n(36),paddingBottom:n(14),gap:n(11),backgroundColor:'#190F2D',shadowOpacity:0.65,shadowRadius:n(17),shadowOffset:{width:0,height:n(4)},elevation:7},
     innerRim:{...StyleSheet.absoluteFillObject,top:4,left:4,right:4,bottom:4,borderRadius:n(18),borderWidth:1,borderColor:'rgba(255,255,255,0.28)'},
     sparkle:{position:'absolute',zIndex:4,shadowOpacity:1,shadowRadius:5,shadowOffset:{width:0,height:0}},
-    medal:{position:'absolute',top:n(-31),alignSelf:'center',width:n(130),height:n(70),zIndex:3},
+    medalAnchor:{position:'absolute',top:n(-35),left:0,right:0,height:n(70),alignItems:'center',zIndex:3},
+    medal:{width:n(130),height:n(70)},
     cardHead:{alignItems:'center',gap:1},
     cardTitle:{color:'#FFF9EF',fontWeight:'900',fontSize:n(20),letterSpacing:0.3,textAlign:'center',textShadowColor:'#16213C',textShadowOffset:{width:0,height:2},textShadowRadius:2},
     cardNote:{color:'#D1FAE5',fontWeight:'700',fontSize:n(10.5),lineHeight:n(14),textAlign:'center'},
@@ -221,28 +222,29 @@ function Medal({stops,icon:Icon,iconColor,glow,visited}){
     animation.start();
     return ()=>{animation.stop();pulse.setValue(0);};
   },[pulse,visited]);
-  const scale=pulse.interpolate({inputRange:[0,0.28,1],outputRange:[1,1.11,1]});
   const light=pulse.interpolate({inputRange:[0,0.25,1],outputRange:[0,0.88,0]});
-  return <Animated.View pointerEvents="none" style={[ps.medal,{transform:[{scale}]}]}>
-    <Svg width="100%" height="100%" viewBox="0 0 130 70">
-      <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="20%" y2="100%">
-        {stops.map(([offset,color])=><Stop key={offset} offset={Number(offset)} stopColor={color}/>)}
-      </LinearGradient></Defs>
-      <Path d="M44 30L11 16Q10 32 27 39L15 37Q18 51 46 58H84Q112 51 115 37L103 39Q120 32 119 16L86 30Z"
-        fill={`url(#${id})`} stroke="#433057" strokeWidth={2.5} strokeLinejoin="round"/>
-      <Path d="M65 2L94 18V46Q93 54 65 68Q37 54 36 46V18Z"
-        fill={`url(#${id})`} stroke="#3B2A4E" strokeWidth={4} strokeLinejoin="round"/>
-      <Path d="M65 10L87 23V45Q84 53 65 61Q46 53 43 45V23Z"
-        fill="#201334" fillOpacity={0.32} stroke={glow} strokeWidth={2} strokeLinejoin="round"/>
-      <Path d="M20 23L34 29M97 29L111 23M45 23L65 11L83 22" stroke="#FFFFFF" strokeOpacity={0.65} strokeWidth={2} strokeLinecap="round"/>
-    </Svg>
-    <View style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}>
-      <Icon size={28*u} color="#3A253F" fill={iconColor} strokeWidth={1.5}/>
+  return <View pointerEvents="none" accessible={false} style={ps.medalAnchor}>
+    <View style={ps.medal}>
+      <Svg width="100%" height="100%" viewBox="0 0 130 70">
+        <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="20%" y2="100%">
+          {stops.map(([offset,color])=><Stop key={offset} offset={Number(offset)} stopColor={color}/>)}
+        </LinearGradient></Defs>
+        <Path d="M44 30L11 16Q10 32 27 39L15 37Q18 51 46 58H84Q112 51 115 37L103 39Q120 32 119 16L86 30Z"
+          fill={`url(#${id})`} stroke="#433057" strokeWidth={2.5} strokeLinejoin="round"/>
+        <Path d="M65 2L94 18V46Q93 54 65 68Q37 54 36 46V18Z"
+          fill={`url(#${id})`} stroke="#3B2A4E" strokeWidth={4} strokeLinejoin="round"/>
+        <Path d="M65 10L87 23V45Q84 53 65 61Q46 53 43 45V23Z"
+          fill="#201334" fillOpacity={0.32} stroke={glow} strokeWidth={2} strokeLinejoin="round"/>
+        <Path d="M20 23L34 29M97 29L111 23M45 23L65 11L83 22" stroke="#FFFFFF" strokeOpacity={0.65} strokeWidth={2} strokeLinecap="round"/>
+      </Svg>
+      <View style={[StyleSheet.absoluteFill,{alignItems:'center',justifyContent:'center'}]}>
+        <Icon size={28*u} color="#3A253F" fill={iconColor} strokeWidth={1.5}/>
+      </View>
+      <Animated.View style={{position:'absolute',top:u,right:19*u,opacity:light}}>
+        <Sparkles size={23*u} color={glow} fill={glow}/>
+      </Animated.View>
     </View>
-    <Animated.View style={{position:'absolute',top:1*u,right:19*u,opacity:light}}>
-      <Sparkles size={23*u} color={glow} fill={glow}/>
-    </Animated.View>
-  </Animated.View>;
+  </View>;
 }
 
 function FeatureTile({item,opening,onPress}){
