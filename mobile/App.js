@@ -2134,7 +2134,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     </View>
 
     <View style={layout.filters}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
+      <View style={{flexDirection:'row',alignItems:'center'}}>
+      <ScrollView style={{flex:1}} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
         {orderedSubjects.map(v=>{
           const count=bookCountsBySub[v];
           const done=v!=='Tümü'&&subjectGoalDoneMap[v]===true;
@@ -2143,6 +2144,15 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
             onPress={()=>{setFilter(v);setTagFilter('');}}/>;
         })}
       </ScrollView>
+      {!!libraryBooks.length&&<View style={{borderLeftWidth:1,borderColor:tc.edge,marginLeft:8,paddingLeft:6}}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Sırala, ${librarySortLabel}`}
+          accessibilityState={{expanded:showLibrarySort}} onPress={()=>setShowLibrarySort(true)}
+          style={({pressed})=>[{minWidth:44,minHeight:44,flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,paddingHorizontal:6},pressed&&ts.pressed]}>
+          <ArrowDownUp size={18} color={tc.plum}/>
+          {width>=760&&<Text style={ts.field}>Sırala</Text>}
+        </Pressable>
+      </View>}
+      </View>
       {filter!=='Tümü'&&filter!=='+'&&shelfTags.length>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={layout.subfilters} contentContainerStyle={layout.filterRow}>
         <CategoryChip tag="" title="Tüm alt kategoriler" selected={shelfTag===''} badge={bookCountsBySub[filter]?String(bookCountsBySub[filter]):undefined} onPress={()=>setTagFilter('')}/>
         {shelfTags.map(v=>{
@@ -2155,31 +2165,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       </ScrollView>}
     </View>
 
-    {!!libraryBooks.length&&<View style={{gap:8,marginBottom:8}}>
-      <View style={{alignItems:'flex-end'}}>
-        <Pressable accessibilityRole="button" accessibilityLabel={`Sırala, ${librarySortLabel}`}
-          accessibilityState={{expanded:showLibrarySort}} onPress={()=>setShowLibrarySort(value=>!value)}
-          style={({pressed})=>[ts.row,{gap:8,paddingHorizontal:12,minHeight:44,borderRadius:14,
-            backgroundColor:showLibrarySort?tc.violet:tc.lavender,borderWidth:1,borderColor:tc.edge},pressed&&ts.pressed]}>
-          <ArrowDownUp size={17} color={tc.plum} strokeWidth={2.4}/>
-          <Text style={ts.field}>Sırala</Text>
-          <Text style={ts.meta}>{librarySortLabel}</Text>
-          {showLibrarySort?<ChevronUp size={15} color={tc.plum}/>:<ChevronDown size={15} color={tc.plum}/>}
-        </Pressable>
-      </View>
-      {showLibrarySort&&<EntryMotion from="fade" style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-end',gap:6}}>
-        {LIBRARY_SORTS.map(([id,label])=><Button key={id} title={label} selected={id===librarySort}
-          onPress={()=>{
-            if(id!==librarySort){
-              saveSettings({librarySort:{...data.settings?.librarySort,[libraryKind]:id}});
-              setShelfPage(0);
-              refresh(dashboard());
-            }
-            setShowLibrarySort(false);
-          }}/>)}
-      </EntryMotion>}
       {manualShelf&&shown.length>1&&<Text style={[ts.meta,{textAlign:'right'}]}>Kartı basılı tutup sürükle. Sayfalar arasında taşımak için okları kullan.</Text>}
-    </View>}
+
 
     <EntryMotion motionKey={JSON.stringify([libraryKind,filter,shelfTag,librarySort,shelfPageNow])}>
     {!shown.length&&<View style={[ts.card,layout.empty]}>
@@ -2977,6 +2964,17 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         </ScrollView>
       </View>
     </Modal>
+    {showLibrarySort&&<FloatingPanel title="Sıralama" onClose={()=>setShowLibrarySort(false)}>
+        {LIBRARY_SORTS.map(([id,label])=><Button key={id} title={label} icon={id===librarySort?Check:undefined} selected={id===librarySort}
+          onPress={()=>{
+            if(id!==librarySort){
+              saveSettings({librarySort:{...data.settings?.librarySort,[libraryKind]:id}});
+              setShelfPage(0);
+              refresh(dashboard());
+            }
+            setShowLibrarySort(false);
+          }}/>)}
+    </FloatingPanel>}
     {categoriesOpen&&!form&&<FloatingPanel title="Kategorileri yönet" onClose={closeCategories}>
       {tourPanel==='categories'&&<DuriTourDetail step={tourStop} onNext={closeCategories}
         message={categoryKind==='tag'?'Şu an Alt kategoriler sekmesindesin. Buraya eklediğin TYT gibi bir seçenek, kitap veya hedef eklerken farklı derslerde karşına çıkar.':undefined}/>}
