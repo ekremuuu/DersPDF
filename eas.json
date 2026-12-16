@@ -10,6 +10,7 @@
     "production": {
       "distribution": "store",
       "environment": "production",
+      "channel": "main",
       "ios": {
         "autoIncrement": true
       }

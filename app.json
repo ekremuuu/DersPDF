@@ -5,6 +5,14 @@
     "owner": "ekremus-team",
     "scheme": "derspdf",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/474231c2-a51e-4510-811d-e94e384f04be",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
     "platforms": [
       "ios",
       "android"
