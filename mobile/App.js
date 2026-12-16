@@ -11,6 +11,8 @@ import * as Linking from 'expo-linking';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { NOTEBOOK_PAGE_COUNTS, NOTEBOOK_TEMPLATES, createNotebookFile } from './notebook';
+import { ShelfDragCard } from './shelf-drag-card';
+import { inManualOrder, moveShelfBook } from './shelf-order.cjs';
 import QRCode from 'react-native-qrcode-svg';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import Reader from './Reader';
@@ -45,7 +47,7 @@ import {
 } from './ui';
 import {
   ArrowRight, ArrowUpDown, Bell, BellOff, Bluetooth, CalendarDays, Check, CheckCircle2,
-  BookOpen, ChevronDown, ChevronLeft, ChevronRight, Clock3, Edit3, Lock, NotebookPen, File as FileIcon, FilePlus2, Flame, FolderOpen, Layers, LibraryBig,
+  ArrowDownUp, ChevronUp, BookOpen, ChevronDown, ChevronLeft, ChevronRight, Clock3, Edit3, Lock, NotebookPen, File as FileIcon, FilePlus2, Flame, FolderOpen, Layers, LibraryBig,
   CalendarClock, HelpCircle, Repeat, Trophy, Minus, Moon, MoreHorizontal, Palette, PenLine, Play, Plus, QrCode, RefreshCw, Settings2,
   Share2, Sparkles, Star, Sun, Tag, Target, Trash2, TrendingUp, Upload, X
 } from 'lucide-react-native';
@@ -56,6 +58,7 @@ const LIBRARY_SORTS=[
   ['newest','Yeni eklenen'],
   ['az','A–Z'],
   ['za','Z–A'],
+  ['manual','Elle sırala'],
 ];
 const libraryNameOrder=new Intl.Collator('tr',{numeric:true,sensitivity:'base'});
 const STUDY_PATHS=[
@@ -1286,6 +1289,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const [photoSetup,setPhotoSetup]=useState(null);
   const [libraryKind,setLibraryKind]=useState('book');
   const [showLibrarySort,setShowLibrarySort]=useState(false);
+  const [draggingShelf,setDraggingShelf]=useState(false);
+  const shelfLayouts=useRef(new Map());
   const [shelfPage,setShelfPage]=useState(0);
   const [optTitle,setOptTitle]=useState('');
   const [optCoverPage,setOptCoverPage]=useState(1);
@@ -1974,7 +1979,11 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
 
   const storedLibrarySort=data.settings?.librarySort?.[libraryKind];
   const [librarySort,librarySortLabel]=LIBRARY_SORTS.find(([id])=>id===storedLibrarySort)||LIBRARY_SORTS[0];
+  const manualShelf=librarySort==='manual';
+  const manualBooks=useMemo(()=>manualShelf?inManualOrder(libraryBooks,data.settings?.libraryOrder?.[libraryKind]):null,
+    [manualShelf,libraryBooks,data.settings?.libraryOrder,libraryKind]);
   const shown=useMemo(()=>{
+    if(manualBooks)return manualBooks.filter(book=>(filter==='Tümü'||book.subject===filter)&&(!shelfTag||book.tag===shelfTag));
     const books=shelfTag?booksInFilter.filter(book=>book.tag===shelfTag):booksInFilter;
     if(librarySort==='recent')return books;
     return [...books].sort((a,b)=>{
@@ -1982,12 +1991,29 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       const order=libraryNameOrder.compare(a.name,b.name);
       return (librarySort==='za'?-order:order)||b.addedOrder-a.addedOrder;
     });
-  },[booksInFilter,shelfTag,librarySort]);
+  },[booksInFilter,shelfTag,librarySort,manualBooks,filter]);
   const SHELF_PAGE_SIZE=libraryKind==='notebook'?2:8;
   const shelfPageCount=Math.max(1,Math.ceil(shown.length/SHELF_PAGE_SIZE));
   const shelfPageNow=Math.min(shelfPage,shelfPageCount-1);
   const pagedBooks=shown.slice(shelfPageNow*SHELF_PAGE_SIZE,(shelfPageNow+1)*SHELF_PAGE_SIZE);
   useEffect(()=>{setShelfPage(0);},[libraryKind,filter,shelfTag,librarySort]);
+
+  function dropShelfBook(sourceId,targetId){
+    if(!manualBooks)return;
+    const ids=moveShelfBook(manualBooks,shown,sourceId,targetId);
+    if(!ids)return;
+    saveSettings({libraryOrder:{...data.settings?.libraryOrder,[libraryKind]:ids}});
+    haptic.pick();
+    refresh(dashboard());
+  }
+
+  function moveShelfBookBy(bookId,delta){
+    const targetIndex=shown.findIndex(book=>book.id===bookId)+delta;
+    const target=shown[targetIndex];
+    if(!target)return;
+    dropShelfBook(bookId,target.id);
+    setShelfPage(Math.floor(targetIndex/SHELF_PAGE_SIZE));
+  }
   const visibleGoals=showAllGoals?breakdown:breakdown.slice(0,6);
 
   const autoCoverTarget=useMemo(()=>{
@@ -2131,8 +2157,15 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
 
     {!!libraryBooks.length&&<View style={{gap:8,marginBottom:8}}>
       <View style={{alignItems:'flex-end'}}>
-        <Button title={`Sırala · ${librarySortLabel}`} icon={ChevronDown} selected={showLibrarySort}
-          onPress={()=>setShowLibrarySort(value=>!value)}/>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Sırala, ${librarySortLabel}`}
+          accessibilityState={{expanded:showLibrarySort}} onPress={()=>setShowLibrarySort(value=>!value)}
+          style={({pressed})=>[ts.row,{gap:8,paddingHorizontal:12,minHeight:44,borderRadius:14,
+            backgroundColor:showLibrarySort?tc.violet:tc.lavender,borderWidth:1,borderColor:tc.edge},pressed&&ts.pressed]}>
+          <ArrowDownUp size={17} color={tc.plum} strokeWidth={2.4}/>
+          <Text style={ts.field}>Sırala</Text>
+          <Text style={ts.meta}>{librarySortLabel}</Text>
+          {showLibrarySort?<ChevronUp size={15} color={tc.plum}/>:<ChevronDown size={15} color={tc.plum}/>}
+        </Pressable>
       </View>
       {showLibrarySort&&<EntryMotion from="fade" style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-end',gap:6}}>
         {LIBRARY_SORTS.map(([id,label])=><Button key={id} title={label} selected={id===librarySort}
@@ -2145,6 +2178,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
             setShowLibrarySort(false);
           }}/>)}
       </EntryMotion>}
+      {manualShelf&&shown.length>1&&<Text style={[ts.meta,{textAlign:'right'}]}>Kartı basılı tutup sürükle. Sayfalar arasında taşımak için okları kullan.</Text>}
     </View>}
 
     <EntryMotion motionKey={JSON.stringify([libraryKind,filter,shelfTag,librarySort,shelfPageNow])}>
@@ -2167,8 +2201,34 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         const workedBookSub=data.detailedTotals.find(t=>t.subject===b.subject&&(t.tag||'')===(b.tag||''))?.ms||0;
         const meta=subjectMeta(b.subject,dark);
         const TagIcon=meta.Icon;
-        return <View key={b.id} style={[layout.coverCard,{width:cardWidth}]}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} kitabını aç`} style={({pressed})=>[layout.coverTapArea,pressed&&ts.pressed]} onPress={()=>openBook(b)}>
+        const bookPosition=manualShelf?shown.findIndex(book=>book.id===b.id):-1;
+        const canDrag=manualShelf&&shown.length>1;
+        const openCard=()=>openBook(b);
+        const cardActions=manualShelf&&shown.length>1?<View style={layout.coverActions}>
+          {[[-1,'Öne al',ChevronUp,bookPosition<=0],[1,'Arkaya al',ChevronDown,bookPosition>=shown.length-1]].map(([delta,label,Icon,disabled])=>
+            <Pressable key={delta} accessibilityRole="button" accessibilityLabel={`${b.name}, ${label}`} disabled={disabled}
+              onPress={()=>moveShelfBookBy(b.id,delta)}
+              style={({pressed})=>[layout.cardActBtn,{minHeight:44,backgroundColor:tc.lavender,borderColor:tc.edge,borderBottomColor:tc.btnLip},
+                disabled&&{opacity:0.4},pressed&&ts.pressed]}>
+              <Icon size={13} color={tc.plum}/>
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[layout.cardActText,{color:tc.plum}]}>{label}</Text>
+            </Pressable>)}
+        </View>:null;
+        return <ShelfDragCard key={b.id} id={b.id} enabled={canDrag} layouts={shelfLayouts}
+          onDragging={setDraggingShelf} onDrop={dropShelfBook} onTap={openCard}
+          style={[layout.coverCard,{width:cardWidth}]} actions={cardActions||<View style={layout.coverActions}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} paylaş`} onPress={()=>openShareModal(b)}
+              style={({pressed})=>[layout.cardActBtn,{backgroundColor:tc.lavender,borderColor:tc.edge,borderBottomColor:tc.btnLip},pressed&&ts.pressed]}>
+              <Share2 size={12} color={tc.plum} strokeWidth={2.3}/>
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[layout.cardActText,{color:tc.plum}]}>Paylaş</Text>
+            </Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} seçenekler`} onPress={()=>openOptionsModal(b)}
+              style={({pressed})=>[layout.cardActBtn,{backgroundColor:tc.paperAlt,borderColor:tc.edge,borderBottomColor:tc.btnLip},pressed&&ts.pressed]}>
+              {cardWidth>=180&&<MoreHorizontal size={12.5} color={tc.ink} strokeWidth={2.3}/>}
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[layout.cardActText,{color:tc.ink}]}>Seçenekler</Text>
+            </Pressable>
+          </View>}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} aç`} style={({pressed})=>[layout.coverTapArea,pressed&&ts.pressed]} onPress={openCard}>
             <BookCoverVisual book={b} fillWidth capturing={activeCoverJob?.bookId===b.id}/>
             <View style={layout.coverMetaBlock}>
               <Text numberOfLines={2} style={[ts.bookTitle,{lineHeight:19,minHeight:38}]}>{b.name.replace(/\.pdf$/i,'')}</Text>
@@ -2182,19 +2242,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
               </View>
             </View>
           </Pressable>
-            <View style={layout.coverActions}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} paylaş`} onPress={()=>openShareModal(b)}
-              style={({pressed})=>[layout.cardActBtn,{backgroundColor:tc.lavender,borderColor:tc.edge,borderBottomColor:tc.btnLip},pressed&&ts.pressed]}>
-              <Share2 size={12} color={tc.plum} strokeWidth={2.3}/>
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[layout.cardActText,{color:tc.plum}]}>Paylaş</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" accessibilityLabel={`${b.name} seçenekler`} onPress={()=>openOptionsModal(b)}
-              style={({pressed})=>[layout.cardActBtn,{backgroundColor:tc.paperAlt,borderColor:tc.edge,borderBottomColor:tc.btnLip},pressed&&ts.pressed]}>
-              {cardWidth>=180&&<MoreHorizontal size={12.5} color={tc.ink} strokeWidth={2.3}/>}
-              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.78} style={[layout.cardActText,{color:tc.ink}]}>Seçenekler</Text>
-            </Pressable>
-          </View>
-        </View>;
+        </ShelfDragCard>;
       })}
     </View>}
 
@@ -2684,7 +2732,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     <View style={{flex:1}} accessibilityElementsHidden={!!form||categoriesOpen||showTour}
       importantForAccessibility={form||categoriesOpen||showTour?'no-hide-descendants':'auto'}>
     {wide?<Animated.View style={[layout.landscapeWrap,layout.landscapeSplit,{opacity:homeAnim,transform:[{translateY:homeAnim.interpolate({inputRange:[0,1],outputRange:[12,0]})}]}]}>
-      <ScrollView ref={libraryScroll} style={layout.colLeft} contentContainerStyle={layout.colPadL} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={libraryScroll} scrollEnabled={!draggingShelf} style={layout.colLeft} contentContainerStyle={layout.colPadL} showsVerticalScrollIndicator={false}>
         <View style={layout.leftColHead}>
           <BrandLockup compact={width<860}/>
           <View style={layout.mastRight}>
@@ -2704,7 +2752,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         {progress}
       </ScrollView>
     </Animated.View>:
-    <ScrollView ref={libraryScroll} contentContainerStyle={ts.body} showsVerticalScrollIndicator={false}>
+    <ScrollView ref={libraryScroll} scrollEnabled={!draggingShelf} contentContainerStyle={ts.body} showsVerticalScrollIndicator={false}>
       <View style={ts.mast}>
         <BrandLockup compact/>
         <View style={layout.mastRight}>
