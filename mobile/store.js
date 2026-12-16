@@ -397,7 +397,7 @@ export function dashboard() {
   const wStart = weekStartMs(now);
   const todayDow = new Date(now).getDay();
 
-  const books = db.getAllSync("SELECT id,name,subject,tag,counts,page,used,COALESCE(categorized,1) AS categorized,COALESCE(kind,'book') AS kind,COALESCE(cover_uri,'') AS cover_uri,COALESCE(cover_style,'pdf') AS cover_style,COALESCE(cover_page,1) AS cover_page FROM books ORDER BY used DESC");
+  const books = db.getAllSync("SELECT id,name,subject,tag,counts,page,used,rowid AS addedOrder,COALESCE(categorized,1) AS categorized,COALESCE(kind,'book') AS kind,COALESCE(cover_uri,'') AS cover_uri,COALESCE(cover_style,'pdf') AS cover_style,COALESCE(cover_page,1) AS cover_page FROM books ORDER BY used DESC, rowid DESC");
   const goals = db.getAllSync('SELECT subject,tag,minutes,COALESCE(days,\'\') AS days,COALESCE(reminder_enabled,1) AS reminder_enabled,COALESCE(reminder_time,\'19:00\') AS reminder_time FROM plan_goals ORDER BY subject, tag');
   const totals = db.getAllSync(
     'SELECT subject,SUM(MIN(end,?)-MAX(start,?)) AS ms FROM sessions WHERE end>start AND end>? AND start<? GROUP BY subject',

@@ -51,6 +51,13 @@ import {
 } from 'lucide-react-native';
 
 const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce'];
+const LIBRARY_SORTS=[
+  ['recent','Son açılan'],
+  ['newest','Yeni eklenen'],
+  ['az','A–Z'],
+  ['za','Z–A'],
+];
+const libraryNameOrder=new Intl.Collator('tr',{numeric:true,sensitivity:'base'});
 const STUDY_PATHS=[
   {id:'primary',label:'İlkokul',icon:PenLine,grades:[1,2,3,4],subjects:['Türkçe','Matematik','Hayat Bilgisi','Fen Bilimleri','İngilizce']},
   {id:'middle',label:'Ortaokul',icon:LibraryBig,grades:[5,6,7,8],subjects:['Matematik','Türkçe','Fen Bilimleri','Sosyal Bilgiler','İngilizce']},
@@ -1278,6 +1285,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const [optBook,setOptBook]=useState(null);
   const [photoSetup,setPhotoSetup]=useState(null);
   const [libraryKind,setLibraryKind]=useState('book');
+  const [showLibrarySort,setShowLibrarySort]=useState(false);
   const [shelfPage,setShelfPage]=useState(0);
   const [optTitle,setOptTitle]=useState('');
   const [optCoverPage,setOptCoverPage]=useState(1);
@@ -1964,12 +1972,22 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   },[duriKind,duriVisible,longBreakAt]);
   const duriMessage=duriDialogue?.cue===duriCue&&duriDialogue.egg?duriDialogue.egg:duriLine(duriKind,duriDialogue?.cue===duriCue?duriDialogue.index:0,coachingPrompt.details);
 
-  const shown=shelfTag?booksInFilter.filter(book=>book.tag===shelfTag):booksInFilter;
+  const storedLibrarySort=data.settings?.librarySort?.[libraryKind];
+  const [librarySort,librarySortLabel]=LIBRARY_SORTS.find(([id])=>id===storedLibrarySort)||LIBRARY_SORTS[0];
+  const shown=useMemo(()=>{
+    const books=shelfTag?booksInFilter.filter(book=>book.tag===shelfTag):booksInFilter;
+    if(librarySort==='recent')return books;
+    return [...books].sort((a,b)=>{
+      if(librarySort==='newest')return b.addedOrder-a.addedOrder;
+      const order=libraryNameOrder.compare(a.name,b.name);
+      return (librarySort==='za'?-order:order)||b.addedOrder-a.addedOrder;
+    });
+  },[booksInFilter,shelfTag,librarySort]);
   const SHELF_PAGE_SIZE=libraryKind==='notebook'?2:8;
   const shelfPageCount=Math.max(1,Math.ceil(shown.length/SHELF_PAGE_SIZE));
   const shelfPageNow=Math.min(shelfPage,shelfPageCount-1);
   const pagedBooks=shown.slice(shelfPageNow*SHELF_PAGE_SIZE,(shelfPageNow+1)*SHELF_PAGE_SIZE);
-  useEffect(()=>{setShelfPage(0);},[libraryKind,filter,shelfTag]);
+  useEffect(()=>{setShelfPage(0);},[libraryKind,filter,shelfTag,librarySort]);
   const visibleGoals=showAllGoals?breakdown:breakdown.slice(0,6);
 
   const autoCoverTarget=useMemo(()=>{
@@ -2111,7 +2129,25 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       </ScrollView>}
     </View>
 
-    <EntryMotion motionKey={JSON.stringify([libraryKind,filter,shelfTag,shelfPageNow])}>
+    {!!libraryBooks.length&&<View style={{gap:8,marginBottom:8}}>
+      <View style={{alignItems:'flex-end'}}>
+        <Button title={`Sırala · ${librarySortLabel}`} icon={ChevronDown} selected={showLibrarySort}
+          onPress={()=>setShowLibrarySort(value=>!value)}/>
+      </View>
+      {showLibrarySort&&<EntryMotion from="fade" style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'flex-end',gap:6}}>
+        {LIBRARY_SORTS.map(([id,label])=><Button key={id} title={label} selected={id===librarySort}
+          onPress={()=>{
+            if(id!==librarySort){
+              saveSettings({librarySort:{...data.settings?.librarySort,[libraryKind]:id}});
+              setShelfPage(0);
+              refresh(dashboard());
+            }
+            setShowLibrarySort(false);
+          }}/>)}
+      </EntryMotion>}
+    </View>}
+
+    <EntryMotion motionKey={JSON.stringify([libraryKind,filter,shelfTag,librarySort,shelfPageNow])}>
     {!shown.length&&<View style={[ts.card,layout.empty]}>
       <SurfaceWash from={tc.lavender} to={tc.paper}/>
       <View style={{flexDirection:'row',alignItems:'flex-end',marginBottom:2}}>{[1,0,2].map((seed,i)=><View key={seed} style={{marginLeft:i?-9:0,transform:[{rotate:(i-1)*12+'deg'},{translateY:i===1?-5:0}]}}><Cover seed={seed}/></View>)}</View>
