@@ -179,6 +179,7 @@ function buildLayout(t){
     weekDayName:{fontSize:11,fontWeight:'800',color:t.muted},
     weekDayVal:{fontSize:11,fontWeight:'800',color:t.ink,fontVariant:['tabular-nums']},
     goalGrid:{flexDirection:'row',flexWrap:'wrap',gap:8},
+    goalList:{alignSelf:'stretch',alignItems:'stretch',gap:8},
     goalCardWrap:{flexGrow:1,flexBasis:'47%',minWidth:150,maxWidth:'100%'},
     detailRow:{padding:11,borderRadius:17,backgroundColor:t.lavender,borderWidth:1.5,borderBottomWidth:4,borderColor:t.line,borderBottomColor:t.btnLip,gap:7},
     detailTrack:{height:7,borderRadius:4,backgroundColor:t.badgeTrack,overflow:'hidden'},
@@ -2283,7 +2284,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         <Text style={ts.meta}>Henüz çalışma kaydı yok. Bir PDF açıp çalışmaya başla.</Text>
       </View>:
       <View style={{gap:10}}>
-        <EntryMotion onChangeOnly motionKey={showAllGoals} from="fade" style={layout.goalGrid}>
+        <EntryMotion onChangeOnly motionKey={showAllGoals} from="fade" style={wide?layout.goalGrid:layout.goalList}>
           {visibleGoals.map(item=>{
             const goalMs=item.todayGoalMin*60000;
             const pct=goalMs>0?Math.min(100,Math.floor(item.ms*100/goalMs)):0;
@@ -2385,7 +2386,10 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       onFinish={()=>{
         refresh(dashboard());
         setSetupOpen(false);
-        if(!data.onboarded&&!plus.active&&!pendingInvite)setForm('plus-intro');
+        if(!data.onboarded){
+          if(pendingInvite)shownInvite.current=pendingInvite;
+          openPlusForm('plus',null);
+        }
       }}/></>;
   }
 
@@ -3001,26 +3005,11 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       </ScrollView>}
     </FloatingPanel>}
     {bookReceiver}
-    {form==='plus-intro'&&<FloatingPanel title="Plus’ı keşfet" onClose={closeForm}
-      footer={<View style={{gap:4}}>
-        <Button primary style={{alignSelf:'stretch'}} title="Plus seçeneklerini gör" icon={Sparkles} onPress={()=>openPlusForm('plus',null)}/>
-        <Button quiet style={{alignSelf:'stretch'}} title="Ücretsiz devam et" onPress={closeForm}/>
-      </View>}>
-      <PlusThemeSample/>
-      {[
-        [HelpCircle,'Takıldığım Sorular','Farklı PDF’lerde işaretlediğin soruları tek listeden tekrar çöz.'],
-        [PenLine,'Karalama alanı','İşlemlerini sayfanın yanında yap. Her sayfanın karalaması ayrı saklanır.'],
-        [Repeat,'Temiz tekrar','Önceki çözümünü gizle, yeniden dene ve iki çözümü karşılaştır.'],
-      ].map(([Icon,title,description])=><View key={title} style={{flexDirection:'row',gap:12,alignItems:'center'}}>
-        <View style={[layout.tileIcon,layout.wizardIcon,{backgroundColor:tc.lavender}]}><Icon size={20} color={tc.plum}/></View>
-        <View style={{flex:1,gap:2}}><Text style={ts.field}>{title}</Text><Text style={ts.meta}>{description}</Text></View>
-      </View>)}
-    </FloatingPanel>}
     {plusScreenOpen&&<PlusModal onClose={closePlusForm}>
       {({close,dismiss})=><PlusScreen plus={plus} inviteCode={pendingInvite?.code} onInviteAccepted={onInviteAccepted}
         onBack={close} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
     </PlusModal>}
-    {form&&form!=='plus-intro'&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} title={form==='settings'?'Koçluk ayarları ve tema':form==='feedback'?'Geri bildirim':
+    {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} title={form==='settings'?'Koçluk ayarları ve tema':form==='feedback'?'Geri bildirim':
       form==='plus'?'DersPDF Plus':form==='plus-theme'?'Temalarım':formTitle} revealBackground={form==='plus-theme'} bottom={form==='plus-theme'&&!wide}
       onClose={plusForm?closePlusForm:form==='feedback'?()=>{Keyboard.dismiss();setForm('settings');}:closeForm}
       footer={form==='settings'||form==='feedback'||plusForm?null:editorActions}>

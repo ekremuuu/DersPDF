@@ -427,6 +427,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
 
   function beginSession(backdateMs=0){
     if(timer.current||!pageRef.current||error||!book.counts)return;
+    inkStreakRef.current=null;
     const {subject,tag}=sessionScope();
     const resuming=pausedRef.current||backgroundBreakPending.current||duriBreakPending.current;
     timer.current=startSession(subject,tag,Date.now()-backdateMs,book.id);
@@ -447,6 +448,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   }
 
   function finishSegment(reason=null,end=idlePromptRef.current!==null?lastActivityRef.current:Date.now()){
+    inkStreakRef.current=null;
     if(timer.current){
       checkpointAt(timer.current.id,Math.max(timer.current.start,end));
       accumulatedMsRef.current=elapsedMsAt(end);
@@ -990,14 +992,15 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
     }else if(duriBreakPending.current||backgroundBreakPending.current){
       greetDuriReturn('welcomeBack');
     }
-    if(kind==='ink'&&bookRef.current.counts&&!runningRef.current&&!pausedRef.current&&now>autoSuppressUntil.current){
+    const canStartFromInk=!pausedRef.current||pausedRef.current==='manual';
+    if(kind==='ink'&&bookRef.current.counts&&!runningRef.current&&canStartFromInk&&now>autoSuppressUntil.current){
       const streak=inkStreakRef.current;
       if(!streak||now-streak.last>20000){
         inkStreakRef.current={start:now,last:now,strokes:1};
       }else{
         streak.strokes+=1;streak.last=now;
         if(streak.strokes>=2&&now-streak.start>=58000){
-          inkStreakRef.current=null;beginSession(60000);setDuriAutoLine(chooseDuriLine('autoStart'));setAutoBanner(true);
+          beginSession(now-streak.start);setDuriAutoLine(chooseDuriLine('autoStart'));setAutoBanner(true);
           clearTimeout(autoTimer.current);autoTimer.current=setTimeout(()=>setAutoBanner(false),6000);
         }
       }

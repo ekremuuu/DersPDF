@@ -1,5 +1,5 @@
-import React,{useEffect,useState} from 'react';
-import { ActivityIndicator, AppState, Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React,{useEffect,useRef,useState} from 'react';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { requireOptionalNativeModule, useEvent } from 'expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from 'lucide-react-native';
@@ -7,7 +7,6 @@ import { PlusModal } from './plus-modal';
 import { PlusThemeExample } from './plus-theme-example';
 
 const STUCK_VIDEO=require('../assets/plus/takildigim-sorular.mp4');
-const STUCK_POSTER=require('../assets/plus/takildigim-sorular.jpg');
 const EXAMPLES={
   stuck:[
     ['Matematik','A · Matematik Problemler','Sayfa 2 · Soru 2','#6534A8','#F4ECFF'],
@@ -40,20 +39,25 @@ function TouchCue({time,width,motion}){
   </View>;
 }
 
-function VideoDemo({autoPlay,width}){
+function VideoDemo({autoPlay,shown,width}){
   // Older development builds can still display the interactive example.
   const { VideoView,useVideoPlayer }=require('expo-video');
   const player=useVideoPlayer(STUCK_VIDEO,instance=>{
     instance.muted=true;
     instance.timeUpdateEventInterval=0.05;
-    if(autoPlay)instance.play();
   });
   const [firstFrame,setFirstFrame]=useState(false);
   const [finished,setFinished]=useState(false);
   const {isPlaying}=useEvent(player,'playingChange',{isPlaying:player.playing});
   const {status}=useEvent(player,'statusChange',{status:player.status});
   const {currentTime}=useEvent(player,'timeUpdate',{currentTime:0});
+  const started=useRef(false);
   const stage=currentTime<1.7?0:currentTime<3.3?1:currentTime<4.6?2:3;
+  useEffect(()=>{
+    if(!shown||!autoPlay||started.current||status!=='readyToPlay'||AppState.currentState==='background')return;
+    started.current=true;
+    player.play();
+  },[shown,autoPlay,status,player]);
   useEffect(()=>{
     const end=player.addListener('playToEnd',()=>setFinished(true));
     const app=AppState.addEventListener('change',state=>{if(state!=='active')player.pause();});
@@ -64,6 +68,7 @@ function VideoDemo({autoPlay,width}){
   const ControlIcon=isPlaying?Pause:finished?RotateCcw:Play;
   const controlLabel=isPlaying?'Duraklat':finished?'Tekrar oynat':'Oynat';
   function togglePlayback(){
+    started.current=true;
     if(isPlaying){player.pause();return;}
     if(finished){player.currentTime=0;setFinished(false);}
     player.play();
@@ -75,11 +80,10 @@ function VideoDemo({autoPlay,width}){
         fullscreenOptions={{enable:false}} contentFit="contain" surfaceType="textureView"
         onFirstFrameRender={()=>setFirstFrame(true)}/>
       {firstFrame&&<TouchCue time={currentTime} width={width} motion={autoPlay}/>}
-      {!firstFrame&&<Image source={STUCK_POSTER} style={StyleSheet.absoluteFill} resizeMode="contain"/>}
-      {status==='loading'&&!firstFrame&&<ActivityIndicator color="#FFE3A0" style={StyleSheet.absoluteFill}/>}
+      {(!firstFrame&&(!shown||status!=='readyToPlay'||autoPlay))&&<ActivityIndicator pointerEvents="none" color="#FFE3A0" style={StyleSheet.absoluteFill}/>}
     </View>
     <View style={styles.videoBar}>
-      <Pressable accessibilityRole="button" style={styles.action} onPress={togglePlayback}>
+      <Pressable accessibilityRole="button" disabled={!shown||status!=='readyToPlay'} style={styles.action} onPress={togglePlayback}>
         <ControlIcon size={16} color="#FFF2D1"/>
         <Text style={styles.actionText}>{controlLabel}</Text>
       </Pressable>
@@ -142,8 +146,7 @@ export function PlusFeaturePreview({item,onClose,motion,accent}){
         </View>
         <ScrollView bounces={false} style={styles.scroll} contentContainerStyle={styles.body}>
           <Text style={styles.description}>{item.text}</Text>
-          {wantsVideo?(ready?<VideoDemo autoPlay={motion} width={videoWidth}/>:
-            <Image source={STUCK_POSTER} style={{width:videoWidth,aspectRatio:1280/964,alignSelf:'center',borderRadius:12}}/>):
+          {wantsVideo?<VideoDemo autoPlay={motion} shown={ready} width={videoWidth}/>:
             item.id==='themes'?<PlusThemeExample onDarkSurface/>:
             <ExampleDemo/>}
         </ScrollView>
