@@ -68,7 +68,7 @@ const RAYS=Array.from({length:14},(_,i)=>{
 const PlusStyleCtx=createContext(null);
 const usePlusStyle=()=>useContext(PlusStyleCtx);
 
-function makeStyles(u,wide){
+function makeStyles(u,wide,compact){
   const n=v=>Math.round(v*u*10)/10;
   return StyleSheet.create({
     flex:{flex:1,minWidth:0},
@@ -94,7 +94,7 @@ function makeStyles(u,wide){
     ribbon:{maxWidth:'91%',borderRadius:n(8),borderWidth:2,borderColor:'#FFE1A0',borderBottomColor:'#B67526',paddingHorizontal:n(14),paddingVertical:n(9)},
     ribbonTail:{position:'absolute',top:n(7),width:n(20),height:n(28),borderRadius:3,backgroundColor:'#254F9C',borderBottomWidth:3,borderColor:'#AD752D'},
     ribbonText:{color:'#FFFFFF',fontWeight:'900',fontSize:n(12),letterSpacing:0.4,textAlign:'center',textShadowColor:'#0B1B4D',textShadowOffset:{width:0,height:1},textShadowRadius:0},
-    card:{flexGrow:wide?1:0,minWidth:0,borderRadius:n(18),borderWidth:2.5,borderBottomWidth:5,paddingHorizontal:n(13),paddingTop:n(36),paddingBottom:n(14),gap:n(11),backgroundColor:'#190F2D',shadowOpacity:0.65,shadowRadius:n(17),shadowOffset:{width:0,height:n(4)},elevation:7},
+    card:{flexGrow:wide?1:0,minWidth:0,borderRadius:n(18),borderWidth:2.5,borderBottomWidth:5,paddingHorizontal:n(compact?9:13),paddingTop:n(compact?10:36),paddingBottom:n(compact?8:14),gap:n(compact?5:11),backgroundColor:'#190F2D',shadowOpacity:0.65,shadowRadius:n(17),shadowOffset:{width:0,height:n(4)},elevation:7},
     innerRim:{...StyleSheet.absoluteFillObject,top:4,left:4,right:4,bottom:4,borderRadius:n(18),borderWidth:1,borderColor:'rgba(255,255,255,0.28)'},
     sparkle:{position:'absolute',zIndex:4,shadowOpacity:1,shadowRadius:5,shadowOffset:{width:0,height:0}},
     medalAnchor:{position:'absolute',top:n(-35),left:0,right:0,height:n(70),alignItems:'center',zIndex:3},
@@ -110,7 +110,7 @@ function makeStyles(u,wide){
     tileIcon:{width:n(44),height:n(38),alignItems:'center',justifyContent:'center'},
     tileText:{color:'#FFF4DA',fontWeight:'900',fontSize:n(12.5),lineHeight:n(15),textAlign:'center'},
     taskList:{gap:n(20),paddingTop:n(10)},
-    task:{minHeight:n(108),borderRadius:n(13),borderWidth:2,borderBottomWidth:4,paddingHorizontal:n(10),paddingTop:n(16),paddingBottom:n(9),gap:n(7),justifyContent:'center',backgroundColor:'#0C3549',shadowOpacity:0.36,shadowRadius:n(8),shadowOffset:{width:0,height:n(2)},elevation:3},
+    task:{minHeight:n(compact?74:108),borderRadius:n(13),borderWidth:2,borderBottomWidth:4,paddingHorizontal:n(10),paddingTop:n(16),paddingBottom:n(9),gap:n(7),justifyContent:'center',backgroundColor:'#0C3549',shadowOpacity:0.36,shadowRadius:n(8),shadowOffset:{width:0,height:n(2)},elevation:3},
     taskBadgeWrap:{position:'absolute',top:n(-11),left:0,right:0,alignItems:'center',zIndex:3},
     taskBadge:{paddingHorizontal:n(10),height:n(21),maxWidth:'90%',borderRadius:n(11),justifyContent:'center',overflow:'hidden',borderWidth:1.5,borderColor:'#FFFFFF'},
     taskBadgeText:{color:'#2B1400',fontWeight:'900',fontSize:n(10),letterSpacing:0.3},
@@ -350,10 +350,12 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
   const {width,height}=useWindowDimensions();
   const usableWidth=width-insets.left-insets.right;
   const usableHeight=height-insets.top-insets.bottom;
-  const wide=usableWidth>=620&&width>height;
-  const u=wide?Math.max(0.74,Math.min(1.18,usableWidth/1080,usableHeight/635)):
-    Math.max(0.82,Math.min(1.12,usableWidth/395));
-  const ps=useMemo(()=>makeStyles(u,wide),[u,wide]);
+  const landscape=width>height;
+  const compact=!landscape||usableHeight<590||usableWidth<800;
+  const wide=!compact;
+  const u=compact?Math.max(.74,Math.min(1.05,usableWidth/(landscape?760:380),usableHeight/(landscape?400:650))):
+    Math.min(1.18,usableWidth/1080,usableHeight/700);
+  const ps=useMemo(()=>makeStyles(u,wide,compact),[u,wide,compact]);
   const ctx=useMemo(()=>({ps,u}),[ps,u]);
   const {account,busy,message,packages,storePlus,rewardActive,rewardUntil,preview}=plus;
   const inviteDays=account?.inviteRewardDays??14, adDays=account?.adRewardDays??7;
@@ -398,7 +400,19 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
   const annual=packages.find(pkg=>pkg.packageType==='ANNUAL');
   const primaryPackage=monthly||annual;
   const primaryPeriod=monthly?'Aylık':'Yıllık';
-  const tileRows=Array.from({length:Math.ceil(PLUS_FEATURES.length/2)},(_,i)=>PLUS_FEATURES.slice(i*2,i*2+2));
+  const [section,setSection]=useState('paid');
+  const sectionTabs=!storePlus&&<View accessibilityRole="tablist" style={{flexDirection:'row',gap:6}}>
+    {[['paid','Abonelik',PAID_TONE],['free','Ücretsiz Plus',FREE_TONE]].map(([id,label,tone])=>{
+      const selected=section===id;
+      return <Pressable key={id} accessibilityRole="tab" accessibilityState={{selected}} onPress={()=>setSection(id)}
+        style={{flex:1,minHeight:44,alignItems:'center',justifyContent:'center',borderRadius:12,borderWidth:1,
+          borderColor:selected?tone.rim:'#70638E',backgroundColor:selected?tone.stops[1][1]:'#302344'}}>
+        <Text style={ps.ghostText}>{label}</Text>
+      </Pressable>;
+    })}
+  </View>;
+  const columns=compact?3:2;
+  const tileRows=Array.from({length:Math.ceil(PLUS_FEATURES.length/columns)},(_,i)=>PLUS_FEATURES.slice(i*columns,i*columns+columns));
   const openAccount=()=>{cancelFeatureOpening();Keyboard.dismiss();setShowAccount(true);};
 
   async function shareInvite(){
@@ -419,10 +433,10 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
   };
 
   const paidCard=<GlowCard tone={PAID_TONE}>
-    <Medal stops={GOLD_MEDAL} icon={Star} iconColor="#FFE185" glow="#FFE3A1" visited={duriVisit==='paid'}/>
+    {!compact&&<><Medal stops={GOLD_MEDAL} icon={Star} iconColor="#FFE185" glow="#FFE3A1" visited={duriVisit==='paid'}/>
     <View style={ps.cardHead}>
       <Text style={ps.cardTitle} numberOfLines={1} adjustsFontSizeToFit>Abonelik</Text>
-    </View>
+    </View></>}
     <View style={ps.innerPanel}>
       <Fill stops={[['0','#864917'],['1','#492513']]} radius={12*u}/>
       <Text style={[ps.innerHead,{color:'#FFE5A9'}]}>Plus özellikleri</Text>
@@ -437,7 +451,7 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
           sub={primaryPackage?(monthly?'Her ay otomatik yenilenir':'Her yıl otomatik yenilenir'):plus.purchaseAvailable?'Teklif şu an yüklenemedi':'Mağazada açılacak'}
           disabled={buyDisabled} dimWhenDisabled={false} onPress={()=>plus.purchase(primaryPackage)}
           accessibilityLabel={primaryPackage?`${primaryPeriod} Plus, ${primaryPackage.product.priceString}`:'Plus aboneliği'}/>}
-      {plus.active&&!!onEditTheme&&<Button3D tone={storePlus?GOLD_BTN:MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
+      {plus.active&&!!onEditTheme&&!(compact&&landscape)&&<Button3D tone={storePlus?GOLD_BTN:MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
       {!storePlus&&plus.purchaseAvailable&&<View style={ps.linkRow}>
         {!!monthly&&!!annual&&<Pressable accessibilityRole="button" hitSlop={6} disabled={!!busy} onPress={()=>plus.purchase(annual)}>
           <Text style={ps.link} numberOfLines={1}>Yıllık {annual.product.priceString}</Text>
@@ -450,10 +464,10 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
   </GlowCard>;
 
   const freeCard=!storePlus&&<GlowCard tone={FREE_TONE}>
-    <Medal stops={MINT_MEDAL} icon={Gift} iconColor="#C5FFF5" glow="#A8FFF6" visited={duriVisit==='rewards'}/>
+    {!compact&&<><Medal stops={MINT_MEDAL} icon={Gift} iconColor="#C5FFF5" glow="#A8FFF6" visited={duriVisit==='rewards'}/>
     <View style={ps.cardHead}>
       <Text style={ps.cardTitle} numberOfLines={1} adjustsFontSizeToFit>Ücretsiz Plus</Text>
-    </View>
+    </View></>}
     <View style={ps.innerPanel}>
       <Fill stops={[['0','#164C63'],['1','#092C44']]} radius={12*u}/>
       <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>Davet ve video ödülleri</Text>
@@ -476,18 +490,18 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
 
   const center=<View style={ps.center}>
     <StageDecorations active={motion&&!feature&&!showAccount}/>
-    <View style={ps.bubble}>
+    {(!compact||usableHeight>540)&&<View style={ps.bubble}>
       <Text style={ps.bubbleText} numberOfLines={1} adjustsFontSizeToFit>Merhaba, ben Duri.</Text>
       <View style={ps.bubbleTail}/>
-    </View>
-    <PlusDuriStage size={Math.round((wide?300:186)*u)} wide={wide} hasRewards={!storePlus}
+    </View>}
+    <PlusDuriStage size={Math.round(compact?Math.min(landscape?170:150,usableHeight*(landscape?.35:.15)):300*u)} wide={wide} hasRewards={!storePlus}
       paused={showAccount||!!feature||!!openingFeature} pointing={!!openingFeature} onVisit={setDuriVisit}/>
-    <View style={ps.ribbon}>
+    {(!compact||landscape)&&<View style={ps.ribbon}>
       <View pointerEvents="none" style={[ps.ribbonTail,{left:-11}]}/>
       <View pointerEvents="none" style={[ps.ribbonTail,{right:-11}]}/>
       <Fill stops={[['0','#7DD3FC'],['0.5','#2563EB'],['1','#1E3A8A']]} radius={11}/>
       <Text style={ps.ribbonText} numberOfLines={1} adjustsFontSizeToFit>▶ işaretli kartları deneyebilirsin.</Text>
-    </View>
+    </View>}
   </View>;
 
   return <PlusStyleCtx.Provider value={ctx}>
@@ -523,11 +537,21 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
             <Fill stops={[['0','#6174BA'],['1','#303468']]} radius={10*u}/>
             <ChevronLeft size={Math.round(26*u)} color="#FFFFFF" strokeWidth={3.3}/>
           </Pressable>
+          {compact&&<View accessibilityRole="header" style={{flex:1,alignItems:'center'}}><OutlinedTitle size={Math.round(27*u)} color="#FFD05F">DersPDF Plus</OutlinedTitle></View>}
+          {compact&&(__DEV__?<Pressable accessibilityRole="button" style={ps.devBtn} onPress={plus.togglePreview}><Text style={ps.ghostText}>{preview?'Önizlemeyi kapat':'Plus’ı önizle'}</Text></Pressable>:<View style={{width:44}}/>)}
         </View>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[ps.layout,sidePadding,{paddingTop:4,paddingBottom:insets.bottom+14}]}>
+      {compact?<View style={[sidePadding,{flex:1,paddingBottom:insets.bottom+4,flexDirection:landscape?'row':'column',alignItems:'center',justifyContent:'center',gap:6}]}>
+        <View style={landscape?{flex:.7,gap:8}:{width:'100%'}}>{center}{landscape&&sectionTabs}
+          {landscape&&plus.active&&!!onEditTheme&&<Button3D tone={MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
+        </View>
+        <View style={[{gap:6,maxWidth:540},landscape?{flex:1}:{width:'100%'}]}>
+          {!landscape&&sectionTabs}
+          {section==='free'&&freeCard?freeCard:paidCard}
+          {!!message&&<Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text>}
+        </View>
+      </View>:<View style={[ps.layout,sidePadding,{flex:1,paddingTop:4,paddingBottom:insets.bottom+14}]}>
         <View style={ps.stage}>
           <View style={ps.titleWrap} accessibilityRole="header" accessible accessibilityLabel="DersPDF Plus">
             {wide&&<Sparkle size={34} style={{left:-21*u,top:'35%'}}/>}
@@ -545,7 +569,7 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
             <Text style={ps.ghostText}>{preview?'Plus önizlemesini kapat':'Plus’ı önizle'}</Text>
           </Pressable>}
         </View>
-      </ScrollView>
+      </View>}
 
       {feature&&<PlusFeaturePreview key={feature.id} item={feature} motion={motion} accent={TILE_COLOR[feature.id][0]}
         onClose={()=>setFeature(null)}/>}
