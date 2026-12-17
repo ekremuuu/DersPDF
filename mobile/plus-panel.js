@@ -17,7 +17,7 @@ function duration(ms){
   return [hours&&`${hours} sa.`,minutes%60&&`${minutes%60} dk.`].filter(Boolean).join(' ');
 }
 
-function RewardCountdown({until,source}){
+function RewardCountdown({until}){
   const [now,setNow]=useState(Date.now);
   useEffect(()=>{
     const timer=setInterval(()=>setNow(Date.now()),1000);
@@ -28,24 +28,23 @@ function RewardCountdown({until,source}){
   const days=Math.floor(seconds/86400);
   const clock=[Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
     .map(n=>String(n).padStart(2,'0')).join(':');
-  return <Text style={{color:'#FFF',fontSize:16,fontWeight:'700',fontVariant:['tabular-nums'],textAlign:'center'}}>
-    {source} · {days?`${days} gün `:''}{clock} kaldı
+  return <Text numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Kalan Plus süresi: ${days} gün ${clock}`}
+    style={{width:'100%',color:'#FFD05F',fontSize:44,fontWeight:'900',fontVariant:['tabular-nums'],textAlign:'center',
+      textShadowColor:'#522A08',textShadowOffset:{width:0,height:2},textShadowRadius:2}}>
+    {days?`${days} gün `:''}{clock}
   </Text>;
 }
 
 function PlusStatus({plus}){
   const {storePlus,inviteRemaining,rewardRemaining,invite,rewardUntil}=plus;
-  return <EntryMotion from="top" style={{alignSelf:'center',width:'100%',maxWidth:540,backgroundColor:'#10344B',
-    borderColor:'#70DCD6',borderWidth:1,borderRadius:16,padding:12,gap:4,alignItems:'center'}}>
-    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
-      <Check size={20} strokeWidth={3} color="#83EEE3"/>
-      <Text accessibilityLiveRegion="polite" style={{color:'#D4FBF1',fontSize:18,fontWeight:'900'}}>
-        {storePlus?'Plus aboneliğin aktif':inviteRemaining||rewardRemaining?'Ücretsiz Plus aktif':'Plus önizlemesi aktif'}
-      </Text>
-    </View>
-    {inviteRemaining>0&&<RewardCountdown source="Davet" until={invite.until}/>}
-    {rewardRemaining>0&&<RewardCountdown source="Video" until={rewardUntil}/>}
-    {inviteRemaining>0&&rewardRemaining>0&&<Text style={{color:'#BCE4E6'}}>İki süre aynı anda işler.</Text>}
+  // Ödüller aynı anda işler; erişim son ödül bittiğinde sona erer.
+  const until=Math.max(inviteRemaining>0?invite.until:0,rewardRemaining>0?rewardUntil:0);
+  return <EntryMotion from="top" style={{alignSelf:'center',width:'100%',maxWidth:540,paddingVertical:8,gap:4}}>
+    <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit
+      style={{color:'#FFF',fontSize:34,fontWeight:'900',textAlign:'center'}}>
+      {storePlus?'Plus aboneliğin aktif':until?'Ücretsiz Plus aktif':'Plus önizlemesi aktif'}
+    </Text>
+    {!storePlus&&until>0&&<RewardCountdown until={until}/>}
   </EntryMotion>;
 }
 
@@ -375,7 +374,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
     Math.min(1.18,usableWidth/1080,usableHeight/700);
   const ps=useMemo(()=>makeStyles(u,wide,compact),[u,wide,compact]);
   const ctx=useMemo(()=>({ps,u}),[ps,u]);
-  const {busy,message,plans,loadingPlans,storePlus,rewardRemaining,rewardWait,rewardProgress,preview}=plus;
+  const {busy,message,plans,loadingPlans,storePlus,rewardWait,rewardProgress,preview}=plus;
   const [duriVisit,setDuriVisit]=useState(null);
   const [openingFeature,setOpeningFeature]=useState(null);
   const [feature,setFeature]=useState(null);
@@ -487,7 +486,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       </View>
     </View>
     <View style={ps.cardFoot}>
-      <Text style={ps.cardNote}>{rewardRemaining?`Video ödülü: ${duration(rewardRemaining)} · En fazla 48 saat`:'Videolarla en fazla 48 saat biriktir.'}</Text>
+      <Text style={ps.cardNote}>Videolarla en fazla 48 saat biriktir.</Text>
     </View>
   </GlowCard>;
 
