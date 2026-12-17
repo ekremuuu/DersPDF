@@ -17,23 +17,55 @@ function duration(ms){
   return [hours&&`${hours} sa.`,minutes%60&&`${minutes%60} dk.`].filter(Boolean).join(' ');
 }
 
-export function PlusHomeShortcut({onPress}){
+function RewardCountdown({until,source}){
+  const [now,setNow]=useState(Date.now);
+  useEffect(()=>{
+    const timer=setInterval(()=>setNow(Date.now()),1000);
+    return ()=>clearInterval(timer);
+  },[]);
+  const seconds=Math.ceil((until-now)/1000);
+  if(seconds<=0)return null;
+  const days=Math.floor(seconds/86400);
+  const clock=[Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60]
+    .map(n=>String(n).padStart(2,'0')).join(':');
+  return <Text style={{color:'#FFF',fontSize:16,fontWeight:'700',fontVariant:['tabular-nums'],textAlign:'center'}}>
+    {source} · {days?`${days} gün `:''}{clock} kaldı
+  </Text>;
+}
+
+function PlusStatus({plus}){
+  const {storePlus,inviteRemaining,rewardRemaining,invite,rewardUntil}=plus;
+  return <EntryMotion from="top" style={{alignSelf:'center',width:'100%',maxWidth:540,backgroundColor:'#10344B',
+    borderColor:'#70DCD6',borderWidth:1,borderRadius:16,padding:12,gap:4,alignItems:'center'}}>
+    <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+      <Check size={20} strokeWidth={3} color="#83EEE3"/>
+      <Text accessibilityLiveRegion="polite" style={{color:'#D4FBF1',fontSize:18,fontWeight:'900'}}>
+        {storePlus?'Plus aboneliğin aktif':inviteRemaining||rewardRemaining?'Ücretsiz Plus aktif':'Plus önizlemesi aktif'}
+      </Text>
+    </View>
+    {inviteRemaining>0&&<RewardCountdown source="Davet" until={invite.until}/>}
+    {rewardRemaining>0&&<RewardCountdown source="Video" until={rewardUntil}/>}
+    {inviteRemaining>0&&rewardRemaining>0&&<Text style={{color:'#BCE4E6'}}>İki süre aynı anda işler.</Text>}
+  </EntryMotion>;
+}
+
+export function PlusHomeShortcut({onPress,active}){
   const {c,s}=useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={["Plus’a ücretsiz katıl",...PLUS_FEATURES.filter(item=>!item.preview).map(item=>item.short)].join(", ")}
+  return <Pressable accessibilityRole="button" accessibilityLabel={active?'DersPDF Plus aktif, ayrıntıları gör':["Plus’a ücretsiz katıl",...PLUS_FEATURES.filter(item=>!item.preview).map(item=>item.short)].join(", ")}
     accessibilityHint="Plus özelliklerini ve erişim seçeneklerini açar"
     onPress={onPress} style={({pressed})=>[layout.shortcut,{
       backgroundColor:c.lavender,borderColor:c.line,borderBottomColor:c.btnLip,
     },pressed&&s.pressed]}>
-    <View style={[layout.badge,{backgroundColor:c.apricot}]}>
-      <Sparkles size={19} color="#291D35" strokeWidth={2.15}/>
+    <View style={[layout.badge,{backgroundColor:active?'#83EEE3':c.apricot}]}>
+      {active?<Check size={20} color="#10344B" strokeWidth={3}/>:<Sparkles size={19} color="#291D35" strokeWidth={2.15}/>}
     </View>
     <View style={layout.flex}>
-      <Text style={s.field}>Plus’a ücretsiz katıl</Text>
-      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>
+      <Text style={s.field}>{active?'DersPDF Plus aktif':'Plus’a ücretsiz katıl'}</Text>
+      {active?<Text style={s.meta}>Plus ayrıntılarını gör</Text>:<View style={{flexDirection:'row',flexWrap:'wrap',gap:6,marginTop:5}}>
         {PLUS_FEATURES.filter(item=>!item.preview).map(item=><View key={item.id} style={{flexDirection:'row',alignItems:'center',gap:4}}>
           <Lock size={11} color={c.plum}/><Text style={[s.meta,{fontSize:12}]}>{item.short}</Text>
         </View>)}
-      </View>
+      </View>}
     </View>
     <ChevronRight size={19} color={c.plum}/>
   </Pressable>;
@@ -446,8 +478,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>Davet ve video ödülleri</Text>
       <View style={ps.taskList}>
         <RewardCard tone={INVITE_TONE} badge="3 davet · +14 gün" Icon={Users} title="Arkadaşını davet et"
-          meta={(3-plus.invite.count)+' davet kaldı'} onPress={()=>setInviteOpen(true)}/>
-        {plus.inviteRemaining>0&&<Text style={ps.cardNote}>Davet ödülü · {duration(plus.inviteRemaining)}</Text>}
+          meta={plus.inviteRemaining>0?`Yeni ödül için ${3-plus.invite.count} davet kaldı`:(3-plus.invite.count)+' davet kaldı'} onPress={()=>setInviteOpen(true)}/>
         <RewardCard tone={AD_TONE} badge="2 video · +24 saat" Icon={Play} title="Ödüllü video izle" meta={videoStatus}
           progress={rewardProgress*50} progressLabel={`${rewardProgress}/2 video tamamlandı`}
           disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={()=>Alert.alert('Ödüllü video','Google AdMob kişiselleştirilmemiş reklam için IP, cihaz tanımlayıcıları, etkileşim ve tanılama verilerini yurt dışında işleyebilir. Video izlemeden de uygulamayı kullanabilirsin.',[
@@ -516,6 +547,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{flexGrow:1}}>
+      {plus.active&&<View style={[sidePadding,{paddingBottom:8}]}><PlusStatus plus={plus}/></View>}
       {compact?<View style={[sidePadding,{flexGrow:1,paddingBottom:insets.bottom+4,flexDirection:landscape?'row':'column',alignItems:'center',justifyContent:'center',gap:6}]}>
         <View style={landscape?{flex:.7,gap:8}:{width:'100%'}}>{center}{landscape&&sectionTabs}
           {landscape&&plus.active&&!!onEditTheme&&<Button3D tone={MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
@@ -564,6 +596,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
                 </Pressable>
               </View>
               <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flexShrink:1,flexGrow:0}}>
+                {plus.inviteRemaining>0&&<PlusStatus plus={plus}/>}
                 <InvitePanel plus={plus}/>
               </ScrollView>
             </View>

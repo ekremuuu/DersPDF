@@ -160,13 +160,13 @@ export function usePlus(privacyNoticeSeen){
         await SecureStore.setItemAsync(key,JSON.stringify(next));
         setSaved(next);
         setNow(Date.now());
-        if(kind==='redeem')Alert.alert(next.count?'Davet doğrulandı':'14 gün ücretsiz Plus kazandın',next.count?(3-next.count)+' davet kaldı.':'Ödülün bu cihaza eklendi.');
+        if(kind==='redeem')Alert.alert(next.count?'Davet doğrulandı':'DersPDF Plus aktif!',next.count?(3-next.count)+' davet kaldı.':'3 daveti tamamladın. 14 gün ücretsiz Plus kazandın. Kalan süreni Plus ekranında görebilirsin.');
       }catch(error){
         Alert.alert('Davet tamamlanamadı',messageOf(error));
         throw error;
       }
     }),
-    active:storePlus||inviteRemaining>0||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardWait:wait,rewardProgress:reward.progress,
+    active:storePlus||inviteRemaining>0||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardUntil:reward.until,rewardWait:wait,rewardProgress:reward.progress,
     preview,plans,loadingPlans,busy,message,
     purchaseAvailable,salesAvailable,adsAvailable,rewardReady,
     togglePreview:()=>{if(__DEV__)setPreview(value=>!value);},
@@ -202,6 +202,7 @@ export function usePlus(privacyNoticeSeen){
         setReward(next);
         setNow(Date.now());
       });
+      if(earned&&reward.progress===1)Alert.alert('DersPDF Plus aktif!','2 videoyu tamamladın. 24 saat ücretsiz Plus kazandın. Kalan süreni Plus ekranında görebilirsin.');
       setMessage(!earned?'Video tamamlanmadı. İlerlemen değişmedi.':reward.progress===1?
         'Bu cihazdaki Plus sürene 24 saat eklendi.':'İlk video tamamlandı. Bir video daha izleyince 24 saat Plus kazanırsın.');
     }),

@@ -2724,7 +2724,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   // Plus vitrini tam ekran açılır; aktif aboneliğde tema düzenleyici normal panelde kalır.
   const plusScreenOpen=form==='plus'||((form==='plus-theme'||form==='stuck')&&!plus.active);
   const plusDestination=plus.active?'plus-theme':'plus';
-  const plusShortcut=!plus.active&&<PlusHomeShortcut onPress={()=>{
+  const plusShortcut=<PlusHomeShortcut active={plus.active} onPress={()=>{
     haptic.tap();
     openPlusForm('plus',null);
   }}/>;

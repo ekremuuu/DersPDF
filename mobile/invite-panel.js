@@ -118,7 +118,7 @@ export function InvitePanel({plus,setup=false,input,onInput}){
       {action('Doğrulama kodunu paylaş',()=>share(received.code,'DersPDF doğrulama kodum'))}
     </>}
     {setup?(!joined&&form):(!received||!showReceived)&&<>
-      <Text style={ink}>{3-count} davet kaldı</Text>
+      <Text style={ink}>{plus.inviteRemaining>0?'Sonraki 14 gün için ':''}{3-count} davet kaldı</Text>
       {sent?<>
         <View style={{gap:6,padding:12,borderRadius:12,backgroundColor:'#19465D'}}>
           <Text selectable style={codeStyle}>{sent.seed}</Text>
