@@ -20,6 +20,15 @@
       "env": { "DERSPDF_TEST_RESET": "true" },
       "ios": { "autoIncrement": true }
     },
+    "ios-main-internal": {
+      "extends": "production",
+      "distribution": "internal"
+    },
+    "android-main-apk": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": { "buildType": "apk" }
+    },
     "production": {
       "env": { "DERSPDF_ENABLE_PLUS_SALES": "true" },
       "distribution": "store",
