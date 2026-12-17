@@ -462,6 +462,9 @@ function CategoryTrash({name,onPress}){
 
 function AppVersionInfo(){
   const {s}=useTheme();
+  const [updateState,setUpdateState]=useState('');
+  const [updateMessage,setUpdateMessage]=useState('');
+  const checking=updateState==='checking'||updateState==='downloading';
   const inExpoGo=Constants.executionEnvironment==='storeClient';
   let appVersion=Constants.expoConfig?.version;
   let buildVersion;
@@ -480,6 +483,36 @@ function AppVersionInfo(){
     }catch{}
   }
   if(inExpoGo||__DEV__)otaVersion='Geliştirme oturumu';
+
+  async function checkForUpdate(){
+    if(checking)return;
+    setUpdateState('checking');
+    setUpdateMessage('');
+    try{
+      const updates=require('expo-updates');
+      if(!updates.isEnabled){
+        setUpdateMessage('Bu derlemede OTA güncellemeleri kullanılamıyor.');
+        return;
+      }
+      const result=await updates.checkForUpdateAsync();
+      if(!result.isAvailable&&!result.isRollBackToEmbedded){
+        setUpdateMessage('Yeni güncelleme bulunamadı.');
+        return;
+      }
+      setUpdateState('downloading');
+      const downloaded=await updates.fetchUpdateAsync();
+      if(!downloaded.isNew&&!downloaded.isRollBackToEmbedded){
+        setUpdateMessage('Yeni güncelleme bulunamadı.');
+        return;
+      }
+      setUpdateMessage('Güncelleme hazır. Uygulama bir sonraki açılışta güncellenecek.');
+    }catch{
+      setUpdateMessage('Güncelleme tamamlanamadı. Bağlantını kontrol edip tekrar dene.');
+    }finally{
+      setUpdateState('');
+    }
+  }
+
   return <View style={s.card}>
     <Text style={s.field}>Sürüm bilgileri</Text>
     <View style={s.between}>
@@ -490,6 +523,11 @@ function AppVersionInfo(){
       <Text style={s.bodyText}>OTA güncellemesi</Text>
       <Text selectable style={s.meta}>{otaVersion}</Text>
     </View>
+    {inExpoGo||__DEV__?<Text style={s.meta}>OTA kontrolü uygulama derlemesinde kullanılabilir.</Text>:
+      <Button quiet title={updateState==='downloading'?'Güncelleme indiriliyor…':
+        checking?'Güncellemeler kontrol ediliyor…':'Güncellemeleri kontrol et'}
+        icon={RefreshCw} disabled={checking} onPress={checkForUpdate}/>}
+    {!!updateMessage&&<Text style={s.meta} accessibilityLiveRegion="polite">{updateMessage}</Text>}
   </View>;
 }
 
