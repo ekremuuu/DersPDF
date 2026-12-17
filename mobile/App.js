@@ -1387,6 +1387,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const [shareBook,setShareBook]=useState(null);
   const [shareMarked,setShareMarked]=useState(true);
   const [shareLink,setShareLink]=useState('');
+  const homeShareRequest=useRef(null);
   const [shareBusy,setShareBusy]=useState(false);
   const [shareProgress,setShareProgress]=useState(null);
 
@@ -2156,8 +2157,21 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     setShareBusy(false);
   }
 
+  function closeHomeShare(){
+    homeShareRequest.current?.abort();
+    homeShareRequest.current=null;
+    setShareBusy(false);
+    setShareProgress(null);
+    setShareBook(null);
+  }
+
   async function executeHomeShare(qr){
-    if(!shareBook)return;
+    if(!shareBook||homeShareRequest.current)return;
+    const request=new AbortController();
+    homeShareRequest.current=request;
+    const {signal}=request;
+    let annotatedCopy;
+    const checkCancelled=()=>{if(signal.aborted)throw Error('İptal edildi.');};
     setShareBusy(true);
     if(qr){setShareLink('');setShareProgress({});}
     try{
@@ -2171,23 +2185,34 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       const hasAnns=countAnnotations(anns)>0||Object.values(rots||{}).some(Boolean);
       if(shareMarked&&hasAnns){
         const doc=await PDFDocument.load(await file.bytes());
-        await exportAnnotatedPdf(doc,anns,rots,{StandardFonts,degrees,rgb});
-        file=new File(Paths.cache,shareBook.id+'-cizimli.pdf');
-        file.writeSync(await doc.save());
+        checkCancelled();
+        await exportAnnotatedPdf(doc,anns,rots,{StandardFonts,degrees,rgb,onProgress:checkCancelled});
+        const bytes=await doc.save();
+        checkCancelled();
+        annotatedCopy=new File(Paths.cache,shareBook.id+'-'+Date.now()+'-cizimli.pdf');
+        annotatedCopy.writeSync(bytes);
+        file=annotatedCopy;
       }
       assertShareable(file);
       if(qr){
-        const link=await localShareLink(file,({bytesSent,totalBytes})=>setShareProgress({received:bytesSent,total:totalBytes}));
+        const link=await localShareLink(file,({bytesSent,totalBytes})=>{
+          if(!signal.aborted)setShareProgress({received:bytesSent,total:totalBytes});
+        },signal);
+        checkCancelled();
         haptic.success();
         setShareLink(link);
       }else{
         await Sharing.shareAsync(file.uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf'});
       }
     }catch(e){
-      Alert.alert('Paylaşım tamamlanamadı',e.message);
+      if(!signal.aborted)Alert.alert('Paylaşım tamamlanamadı',e.message);
     }finally{
-      setShareBusy(false);
-      setShareProgress(null);
+      try{if(annotatedCopy?.exists)annotatedCopy.delete();}catch{}
+      if(homeShareRequest.current===request){
+        homeShareRequest.current=null;
+        setShareBusy(false);
+        setShareProgress(null);
+      }
     }
   }
 
@@ -3021,14 +3046,14 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     </Modal>
 
     {/* HOME BOOK SHARE MODAL (Annotations / Clean Copy + QR LAN Relay + PDF Export) */}
-    <Modal visible={!!shareBook} transparent animationType="fade" onRequestClose={()=>{if(!shareBusy)setShareBook(null);}}>
+    <Modal visible={!!shareBook} transparent animationType="fade" onRequestClose={closeHomeShare}>
       <View style={layout.modalBackdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={()=>{if(!shareBusy)setShareBook(null);}} accessibilityElementsHidden/>
+        <Pressable style={StyleSheet.absoluteFill} onPress={closeHomeShare} accessibilityElementsHidden/>
         <ScrollView style={{width:'100%'}} contentContainerStyle={layout.modalScroll} showsVerticalScrollIndicator={false}>
           {shareBook&&<EntryMotion style={layout.modalCard}>
             <View style={ts.between}>
               <Text accessibilityRole="header" style={ts.title}>Kitabı paylaş</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Kapat" disabled={shareBusy} onPress={()=>setShareBook(null)} style={({pressed})=>[layout.setupBtn,{width:38,height:38},pressed&&ts.pressed]}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={closeHomeShare} style={({pressed})=>[layout.setupBtn,{width:38,height:38},pressed&&ts.pressed]}>
                 <X size={18} color={tc.plum}/>
               </Pressable>
             </View>

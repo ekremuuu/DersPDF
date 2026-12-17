@@ -15,10 +15,10 @@ function relay(link){
   return 'http://'+host+'/derspdf/books';
 }
 
-export async function localShareLink(file,onProgress){
+export async function localShareLink(file,onProgress,signal){
   const endpoint=relay(Linking.createURL('kitap'));
   let lastUpdate=0;
-  const result=await file.upload(endpoint,{headers:{'Content-Type':'application/pdf'},onProgress:event=>{
+  const result=await file.upload(endpoint,{signal,headers:{'Content-Type':'application/pdf'},onProgress:event=>{
     if(Date.now()-lastUpdate<200&&event.bytesSent!==event.totalBytes)return;
     lastUpdate=Date.now();
     onProgress?.(event);

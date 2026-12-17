@@ -362,6 +362,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   const sawPausedReturn=useRef(false);
 
   // Share state
+  const shareRequest=useRef(null);
   const [sharing,setSharing]=useState(false),[marked,setMarked]=useState(true),[link,setLink]=useState(''),[busy,setBusy]=useState(false);
   const [shareProgress,setShareProgress]=useState(null);
   const [scrollBadge,setScrollBadge]=useState(false);
@@ -631,7 +632,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   backAction.current=()=>{
     if(tour){finishTour();return true;}
     if(tourOffer){skipTourOffer();return true;}
-    if(sharing){setSharing(false);return true;}
+    if(sharing){closeShare();return true;}
     if(editingText){setEditingText(null);return true;}
     if(editingNote){setEditingNote(null);return true;}
     if(sidebarOpen){setSidebarOpen(false);return true;}
@@ -1177,7 +1178,20 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
     if(m.type==='controls'){lastActivityRef.current=Date.now();setTools(v=>!v);setOpenDropdown(null);}
   }
 
+  function closeShare(){
+    shareRequest.current?.abort();
+    shareRequest.current=null;
+    setBusy(false);
+    setShareProgress(null);
+    setSharing(false);
+  }
+
   async function share(qr){
+    if(shareRequest.current)return;
+    const request=new AbortController();
+    shareRequest.current=request;
+    const {signal}=request;
+    const checkCancelled=()=>{if(signal.aborted)throw Error('İptal edildi.');};
     setBusy(true);
     if(qr){setLink('');setShareProgress({});}
     let annotatedCopy=null;
@@ -1189,24 +1203,39 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
         const prepLabel='Çizimler hazırlanıyor';
         setShareProgress({received:0,total:100,label:prepLabel});
         const doc=await PDFDocument.load(await file.bytes());
+        checkCancelled();
         setShareProgress({received:10,total:100,label:prepLabel});
         await exportAnnotatedPdf(doc,annotationsRef.current,rotationsRef.current,{StandardFonts,degrees,rgb,
-          onProgress:(done,all)=>setShareProgress({received:Math.round(10+70*done/Math.max(1,all)),total:100,label:prepLabel})});
+          onProgress:(done,all)=>{
+            checkCancelled();
+            setShareProgress({received:Math.round(10+70*done/Math.max(1,all)),total:100,label:prepLabel});
+          }});
         setShareProgress({received:90,total:100,label:'Dosya kaydediliyor'});
         const bytes=await doc.save();
         // Çizimli kopya kalıcı belgeler klasörüne yazılır (önbellek yerine); paylaşım bitince silinir.
-        annotatedCopy=new File(Paths.document,book.id+'-cizimli.pdf');
+        checkCancelled();
+        annotatedCopy=new File(Paths.document,book.id+'-'+Date.now()+'-cizimli.pdf');
         annotatedCopy.writeSync(bytes);
         file=annotatedCopy;
         setShareProgress(qr?{}:null);
       }
       assertShareable(file);
       if(qr){
-        setLink(await localShareLink(file,({bytesSent,totalBytes})=>setShareProgress({received:bytesSent,total:totalBytes})));
+        const url=await localShareLink(file,({bytesSent,totalBytes})=>{
+          if(!signal.aborted)setShareProgress({received:bytesSent,total:totalBytes});
+        },signal);
+        checkCancelled();
+        setLink(url);
       }else await Sharing.shareAsync(file.uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf'});
-    }catch(e){Alert.alert('Paylaşım tamamlanamadı',e.message);}finally{
+    }catch(e){
+      if(!signal.aborted)Alert.alert('Paylaşım tamamlanamadı',e.message);
+    }finally{
       try{if(annotatedCopy?.exists)annotatedCopy.delete();}catch{}
-      setBusy(false);setShareProgress(null);
+      if(shareRequest.current===request){
+        shareRequest.current=null;
+        setBusy(false);
+        setShareProgress(null);
+      }
     }
   }
 
@@ -2105,12 +2134,12 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
 
     {/* SHARE MODAL */}
     {sharing&&<Animated.View style={[r.shareBackdrop,{opacity:shareAnim}]} accessibilityViewIsModal>
-      <Pressable style={StyleSheet.absoluteFill} onPress={()=>{if(!busy)setSharing(false);}} accessibilityElementsHidden/>
+      <Pressable style={StyleSheet.absoluteFill} onPress={closeShare} accessibilityElementsHidden/>
       <ScrollView contentContainerStyle={[r.shareScroll,{paddingTop:insets.top+14,paddingBottom:insets.bottom+14,paddingLeft:insets.left+12,paddingRight:insets.right+12}]}>
         <Animated.View style={[r.sharePanel,{transform:[{translateY:shareAnim.interpolate({inputRange:[0,1],outputRange:[22,0]})},{scale:shareAnim.interpolate({inputRange:[0,1],outputRange:[0.94,1]})}]}]}>
           <SurfaceWash from="#F3EEFA" to="#FAF7F2" strength={.64} fade={.24}/>
           <View style={s.between}><Text accessibilityRole="header" style={s.title}>Kitabı paylaş</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Okuyucuya dön" disabled={busy} onPress={()=>setSharing(false)} style={({pressed})=>[r.close,pressed&&s.pressed]}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Okuyucuya dön" onPress={closeShare} style={({pressed})=>[r.close,pressed&&s.pressed]}>
               <X size={21} color={c.plum}/>
             </Pressable>
           </View>
