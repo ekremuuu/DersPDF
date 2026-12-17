@@ -461,6 +461,29 @@ function CategoryTrash({name,onPress}){
   </Pressable>;
 }
 
+function SettingsSection({title,summary,icon:Icon,children}){
+  const {c,s}=useTheme();
+  const [expanded,setExpanded]=useState(false);
+  return <View style={s.card}>
+    <Pressable accessibilityRole="button" accessibilityState={{expanded}}
+      accessibilityLabel={summary?`${title}, ${summary}`:title}
+      onPress={()=>{haptic.tap();setExpanded(value=>!value);}}
+      style={({pressed})=>[s.row,{minHeight:46,gap:12},pressed&&{opacity:.75}]}>
+      <View style={{width:34,height:34,borderRadius:10,alignItems:'center',justifyContent:'center',backgroundColor:c.lavender}}>
+        <Icon size={18} color={c.plum}/>
+      </View>
+      <View style={{flex:1,gap:3}}>
+        <Text style={s.field}>{title}</Text>
+        {!!summary&&<Text style={s.meta}>{summary}</Text>}
+      </View>
+      {expanded?<ChevronUp size={17} color={c.muted}/>:<ChevronDown size={17} color={c.muted}/>}
+    </Pressable>
+    <CollapsibleReveal open={expanded} contentStyle={{gap:12,borderTopWidth:1,borderColor:c.line,paddingTop:12}}>
+      {children}
+    </CollapsibleReveal>
+  </View>;
+}
+
 function AppVersionInfo(){
   const {s}=useTheme();
   const [updateState,setUpdateState]=useState('');
@@ -2695,27 +2718,27 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         onPress={()=>openPlusForm(plusDestination)}/>
       {__DEV__&&<Button title="Açılış animasyonunu göster" quiet onPress={onPreviewSplash}/>}
     </View>
-    <View style={ts.card}>
-      <Text style={ts.field}>Akıllı Sayaç ve Kalem</Text>
+    <SettingsSection title="Sayaç ve kalem" icon={Clock3} summary="Hareketsizlik kontrolü ve kalem kısayolu">
       <View style={ts.between}>
         <Text style={[ts.bodyText,layout.flex]}>{DURI_NAME}’nin hareketsizlik kontrolü</Text>
         <Switch trackColor={{true:tc.plumBright}} value={cfg.idleCheckEnabled!==false} onValueChange={v=>{haptic.pick();saveSettings({idleCheckEnabled:v});refresh(dashboard());}}/>
       </View>
-      <Text style={ts.meta}>Hareketsizlik süresi (dakika)</Text>
+      <CollapsibleReveal open={cfg.idleCheckEnabled!==false} contentStyle={{gap:8}}>
+      <Text style={ts.meta}>Hareketsizlik süresi</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
         {[3,5,10].map(m=><Button key={m} title={`${m} dk`} hapticType="pick" selected={(cfg.idleMinutes||5)===m} onPress={()=>{saveSettings({idleMinutes:m});refresh(dashboard());}}/>)}
       </ScrollView>
-      <Text style={ts.meta}>Yanıt süresi (saniye)</Text>
+      <Text style={ts.meta}>Yanıt süresi</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
         {[10,15,20].map(sec=><Button key={sec} title={`${sec} sn`} hapticType="pick" selected={(cfg.responseSeconds||10)===sec} onPress={()=>{saveSettings({responseSeconds:sec});refresh(dashboard());}}/>)}
       </ScrollView>
+      </CollapsibleReveal>
       <View style={ts.between}>
         <Text style={[ts.bodyText,layout.flex]}>Okuyucuda hızlı Kalem ↔ Silgi kısayolu</Text>
         <Switch trackColor={{true:tc.plumBright}} value={cfg.pencilQuickToggle!==false} onValueChange={v=>{haptic.pick();saveSettings({pencilQuickToggle:v});refresh(dashboard());}}/>
       </View>
-    </View>
-    <View style={ts.card}>
-      <View style={ts.row}><CalendarClock size={18} color={tc.plum}/><Text style={ts.field}>Sınava geri sayım</Text></View>
+    </SettingsSection>
+    <SettingsSection title="Sınava geri sayım" icon={CalendarClock} summary={exam?cfg.examName:"Sınav tarihi ve hatırlatmalar"}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
         {['YKS','LGS','KPSS','Özel'].map(n=><Button key={n} title={n} hapticType="pick" selected={examPreset===n}
           onPress={()=>{setExamPreset(n);setExamName(n==='Özel'?'':n);}}/>)}
@@ -2725,11 +2748,11 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
           value={examName} onChangeText={setExamName} maxLength={24}/>
       </CollapsibleReveal>
       <View style={ts.row}>
-        <TextInput style={[ts.input,{width:64,textAlign:'center'}]} accessibilityLabel="Gün" keyboardType="number-pad" maxLength={2}
+        <TextInput style={[ts.input,{flex:1,minWidth:0,textAlign:'center'}]} accessibilityLabel="Gün" keyboardType="number-pad" maxLength={2}
           placeholder="Gün" placeholderTextColor={tc.muted} value={examD} onChangeText={v=>setExamD(v.replace(/\D/g,''))}/>
-        <TextInput style={[ts.input,{width:64,textAlign:'center'}]} accessibilityLabel="Ay" keyboardType="number-pad" maxLength={2}
+        <TextInput style={[ts.input,{flex:1,minWidth:0,textAlign:'center'}]} accessibilityLabel="Ay" keyboardType="number-pad" maxLength={2}
           placeholder="Ay" placeholderTextColor={tc.muted} value={examM} onChangeText={v=>setExamM(v.replace(/\D/g,''))}/>
-        <TextInput style={[ts.input,{width:88,textAlign:'center'}]} accessibilityLabel="Yıl" keyboardType="number-pad" maxLength={4}
+        <TextInput style={[ts.input,{flex:1.35,minWidth:0,textAlign:'center'}]} accessibilityLabel="Yıl" keyboardType="number-pad" maxLength={4}
           placeholder="Yıl" placeholderTextColor={tc.muted} value={examY} onChangeText={v=>setExamY(v.replace(/\D/g,''))}/>
       </View>
       <Text style={ts.meta}>Sınav tarihini resmî duyurudan kendin gir. {DURI_NAME} kalan güne göre öneri yapar ve 30, 7, 1 gün kala hatırlatır.</Text>
@@ -2737,11 +2760,13 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         <Button title="Kaydet" icon={Check} primary onPress={saveExam}/>
         {!!exam&&<Button title="Kaldır" quiet onPress={removeExam}/>}
       </View>
-    </View>
+    </SettingsSection>
+    <SettingsSection title="Yardım ve yasal bilgiler" icon={HelpCircle} summary="Duri’nin turu, geri bildirim ve şartlar">
     <Button title="Duri ile uygulama turu" icon={Sparkles} onPress={()=>openTour(true)}/>
     {plus.active&&<Button title="DersPDF Plus" icon={Sparkles} onPress={()=>openPlusForm('plus')}/>}
     <Button title="Geri bildirim" icon={Mail} onPress={()=>setForm('feedback')}/>
     {Object.entries(policies).map(([id,doc])=><Button key={id} title={doc.title} onPress={()=>setPolicy(id)}/>)}
+    </SettingsSection>
     <AppVersionInfo/>
   </>;
   const feedbackBody=<View style={{gap:10}}>
@@ -3288,7 +3313,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       {({close,dismiss})=><PlusScreen plus={plus}
         onBack={close} onLegal={()=>dismiss(()=>{setForm('settings');setPolicy('terms');})} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
     </PlusModal>}
-    {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} title={form==='settings'?'Koçluk ayarları ve tema':form==='feedback'?'Geri bildirim':
+    {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} title={form==='settings'?'Ayarlar':form==='feedback'?'Geri bildirim':
       form==='plus'?'DersPDF Plus':form==='plus-theme'?'Temalarım':formTitle} revealBackground={form==='plus-theme'} bottom={form==='plus-theme'&&!wide}
       onClose={plusForm?closePlusForm:form==='feedback'?()=>{Keyboard.dismiss();setForm('settings');}:closeForm}
       footer={form==='settings'||form==='feedback'||plusForm?null:editorActions}>
