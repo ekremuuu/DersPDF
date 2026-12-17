@@ -1,3 +1,4 @@
+import {InvitePanel} from './invite-panel';
 import Constants from 'expo-constants';
 import {requireOptionalNativeModule} from 'expo';
 import React,{startTransition,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -31,11 +32,11 @@ import { PlusThemeExample } from './plus-theme-example';
 import { usePlus } from './use-plus';
 import { composeSupport,SUPPORT } from './support';
 import {getExpoUpdates,runStartupPrompts} from './startup-prompts';
-import policies from './policies.json';
+import {resolvePolicies} from './legal-content.cjs';
 import { countAnnotations, exportAnnotatedPdf, normalizeAnnotations } from './preview-model';
 import {
   assertShareable,bookAnnotationsState,createCategory,dashboard,deleteBook,deleteCategory,fileFor,importBook,moveBook,parseDays,removeGoal,
-  renameBook,saveBookCover,saveBookCoverStyle,saveCoverPhoto,saveDuriBreak,saveSettings,saveSetup,setGoal,
+  renameBook,resetTestSetup,saveBookCover,saveBookCoverStyle,saveCoverPhoto,saveDuriBreak,saveSettings,saveSetup,setGoal,
   openQuestions,solveQuestion,targetForDay,weeklyTargetForGoal,goalWork,goalProgress,
   duriMemory,listReviews,completeReviewStep,removeReview,savePage,REVIEW_STEPS_DAYS,duriPoints
 } from './store';
@@ -57,6 +58,9 @@ import {
   Search, Mail, Share2, Sparkles, Star, Sun, Tag, Target, Trash2, TrendingUp, Upload, X
 } from 'lucide-react-native';
 
+const legalConfig=Constants.expoConfig?.extra?.derspdfLegal||{};
+const policies=resolvePolicies(legalConfig);
+const privacyNoticeVersion=3;
 const CORE_SUBJECTS=['Matematik','Türkçe'];
 const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce','Geometri','Felsefe','Din Kültürü','Almanca'];
 const LIBRARY_SORTS=[
@@ -598,7 +602,7 @@ function ShelfSortMenu({anchor,value,onSelect,onClose}){
   </Modal>;
 }
 
-function FloatingPanel({title,onClose,children,footer,revealBackground=false,bottom=false}){
+function FloatingPanel({title,onClose,children,footer,revealBackground=false,bottom=false,fixedHeight=false}){
   const {c:colors,s:styles,dark}=useTheme();
   const insets=useSafeAreaInsets();
   const scroll=useRef(null);
@@ -636,6 +640,7 @@ function FloatingPanel({title,onClose,children,footer,revealBackground=false,bot
     <KeyboardAvoidingView pointerEvents="box-none" style={{flex:1,alignItems:'center',justifyContent:bottom?'flex-end':'center',padding:16}}
       behavior="padding" keyboardVerticalOffset={insets.top}>
       <EntryMotion style={{width:'100%',maxWidth:470,maxHeight:'88%',flexShrink:1,borderRadius:24,padding:15,
+        height:fixedHeight?'88%':undefined,
         gap:12,backgroundColor:colors.paper,borderWidth:1,borderColor:colors.edge,boxShadow:dark?'0 16px 48px #10091A80':'0 16px 48px #291D3540'}}>
         <View style={styles.between}>
           <Text accessibilityRole="header" style={[styles.title,{flex:1}]}>{title}</Text>
@@ -644,7 +649,7 @@ function FloatingPanel({title,onClose,children,footer,revealBackground=false,bot
             <X size={19} color={colors.plum}/>
           </Pressable>
         </View>
-        <ScrollView ref={scroll} onLayout={revealInput} style={{flexGrow:0,flexShrink:1}} contentContainerStyle={{gap:10}} scrollEnabled={scrollOn}
+        <ScrollView ref={scroll} onLayout={revealInput} style={{flexGrow:fixedHeight?1:0,flexShrink:1}} contentContainerStyle={{gap:10}} scrollEnabled={scrollOn}
           keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
           <ScrollLockContext.Provider value={scrollLock}>{children}</ScrollLockContext.Provider>
         </ScrollView>
@@ -716,7 +721,7 @@ function PlusThemeSample({active=false}){
     <PlusThemeExample/>
   </View>;
 }
-function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDeleteCategory,onAddTag,covered,plusActive}){
+function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDeleteCategory,onAddTag,covered,plusActive,plus}){
   const {c:tc,dark,s:ts}=useTheme();
   const layout=useMemo(()=>tc===themes[theme]?LAYOUT_STYLES[theme]:makeLayout(tc),[tc,theme]);
   const {width,height}=useWindowDimensions();
@@ -725,6 +730,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
   const setupTitle=[ts.title,layout.wizardTitle,spacious&&layout.wizardTitleSpacious];
 
   const [step,setStep]=useState(()=>canCancel?-1:-2);
+  const [inviteInput,setInviteInput]=useState('');
   const isWelcome=step===-2;
   const [profile,setProfile]=useState(()=>data.studyProfile||{path:'',focus:null});
   const path=STUDY_PATHS.find(item=>item.id===profile.path);
@@ -1308,7 +1314,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
 
       {!plusActive&&<View style={setupCard}>
         <View style={ts.row}><Sparkles size={18} color={tc.plum}/><Text style={ts.field}>DersPDF Plus ile daha fazlası</Text></View>
-        <Text style={ts.meta}>Kurulum bitince arkadaşlarını davet ederek Plus’ı ücretsiz açabilirsin. İçinde şunlar var:</Text>
+        <Text style={ts.meta}>Kitaplık ve PDF okuma ücretsiz. Plus ek özellikler sunar.</Text>
         <PlusFeatureList/>
       </View>}
 
@@ -1342,7 +1348,13 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
   </>;
 
   const primaryAction=isWelcome
-    ?{title:'Devam et',onPress:()=>moveSetup(1,()=>setStep(-1))}
+    ?{title:inviteInput.trim()?'Doğrulama kodu al':'Devam et',disabled:!!plus.busy,onPress:async()=>{
+        if(inviteInput.trim()){
+          if(await plus.updateInvite('receive',inviteInput))setInviteInput('');
+          return;
+        }
+        moveSetup(1,()=>setStep(-1));
+      }}
     :step===-1
       ?{title:path?'Derslerimi seç':'Şimdilik atla',onPress:()=>moveSetup(1,()=>setStep(0)),disabled:!!options&&!profile.focus}
     :step===0
@@ -1377,6 +1389,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
           keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
           <Animated.View pointerEvents={motion.leaving?'none':'auto'} style={[layout.wizardQuestion,motion.contentStyle]}>
             {guide}
+            {isWelcome&&!data.onboarded&&<InvitePanel setup plus={plus} input={inviteInput} onInput={setInviteInput}/>}
             {step===2&&selSubjects.length>1&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}
               keyboardShouldPersistTaps="handled">
               {selSubjects.map((sub,i)=>{
@@ -2362,7 +2375,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         </Pressable>
       </View>}
       </View>
-      <CollapsibleReveal open={filter!=='Tümü'&&filter!=='+'&&shelfTags.length>0}>
+      {filter!=='Tümü'&&filter!=='+'&&shelfTags.length>0&&
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={layout.subfilters} contentContainerStyle={layout.filterRow}>
           <CategoryChip tag="" title="Tüm konular" selected={shelfTag===''} badge={bookCountsBySub[filter]?String(bookCountsBySub[filter]):undefined} onPress={()=>setTagFilter('')}/>
           {shelfTags.map(v=>{
@@ -2373,7 +2386,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
             return <CategoryChip key={v} tag={v} selected={shelfTag===v} badge={badgeStr} added={tagGoalMin>0} onPress={()=>setTagFilter(v)}/>;
           })}
         </ScrollView>
-      </CollapsibleReveal>
+      }
     </View>
 
       <CollapsibleReveal open={searchOpen} onOpened={()=>searchInputRef.current?.focus()}>
@@ -2669,7 +2682,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   }
 
   if(setupOpen&&!form){
-    return <>{bookReceiver}<SetupWizard data={data} theme={theme} onSelectTheme={onChangeTheme} canCancel={data.onboarded} covered={setupCovered} plusActive={plus.active}
+    return <>{bookReceiver}<SetupWizard plus={plus} data={data} theme={theme} onSelectTheme={onChangeTheme} canCancel={data.onboarded} covered={setupCovered} plusActive={plus.active}
       onCancel={()=>setSetupOpen(false)} onDeleteCategory={confirmCategoryDeletion} onAddTag={name=>addCategory('tag',name)}
       onFinish={()=>{
         refresh(dashboard());
@@ -2684,6 +2697,27 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const formTitle=form==='book'?'Kitaplığa ekle':form==='move'?'Kitabı taşı / düzenle':form==='categorize'?'Okumadan önce kategorile':'Günlük hedef';
 
   const closeForm=()=>{Keyboard.dismiss();setForm(null);setEditingBook(null);setCustomTag(false);setGoalTagEditorOpen(false);setGoalDetailOpen(false);};
+  const testResetEnabled=__DEV__||Constants.expoConfig?.extra?.derspdfTestReset===true;
+  function confirmTestReset(){
+    Alert.alert('Test profilini sıfırla',
+      'Kurulum tercihleri, davet ilerlemesi ve davetle kazanılan Plus silinir. PDF’ler, notlar ve mağaza aboneliği korunur. Kurulumda seçtiğin derslerin hedefleri yeniden kaydedilir.',[
+        {text:'Vazgeç',style:'cancel'},
+        {text:'Sıfırla',style:'destructive',onPress:async()=>{
+          try{
+            if(!await plus.resetTestInvite()){
+              Alert.alert('Sıfırlama tamamlanamadı','Biraz sonra tekrar dene.');
+              return;
+            }
+            resetTestSetup();
+            refresh(dashboard());
+            closeForm();
+            setSetupOpen(true);
+          }catch{
+            Alert.alert('Sıfırlama tamamlanamadı','Biraz sonra tekrar dene.');
+          }
+        }},
+      ]);
+  }
   const cfg=data.settings;
   const plusForm=form==='plus'||form==='plus-theme';
   // Plus vitrini tam ekran açılır; aktif aboneliğde tema düzenleyici normal panelde kalır.
@@ -2717,6 +2751,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       <Button title={plus.active?'Temalarım':'DersPDF Plus · Özel temalar'} icon={Palette}
         onPress={()=>openPlusForm(plusDestination)}/>
       {__DEV__&&<Button title="Açılış animasyonunu göster" quiet onPress={onPreviewSplash}/>}
+      {testResetEnabled&&<Button title="Test profilini sıfırla" quiet disabled={!!plus.busy||!plus.inviteReady} onPress={confirmTestReset}/>}
     </View>
     <SettingsSection title="Sayaç ve kalem" icon={Clock3} summary="Hareketsizlik kontrolü ve kalem kısayolu">
       <View style={ts.between}>
@@ -3173,11 +3208,11 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
             {shareProgress&&<TransferProgress upload {...shareProgress}/>}
             {!!shareLink&&<EntryMotion style={layout.qrCard}>
               <View style={layout.qrBox}><QRCode value={shareLink} size={156} quietZone={10}/></View>
-              <Text style={[ts.meta,layout.center]}>Aynı Wi-Fi ağındaki arkadaşın QR kodu okutup açabilir.</Text>
+              <Text style={[ts.meta,layout.center]}>Aynı Wi-Fi ağında 1 saat geçerli. Yalnızca güvendiğin ağlarda paylaş.</Text>
             </EntryMotion>}
 
             <View style={ts.row}>
-              <Button title={shareBusy?'Hazırlanıyor…':'QR ile paylaş'} icon={QrCode} primary disabled={shareBusy} onPress={()=>executeHomeShare(true)}/>
+              <Button title={shareBusy?'Hazırlanıyor…':'QR ile paylaş · 1 saat'} icon={QrCode} primary disabled={shareBusy} onPress={()=>executeHomeShare(true)}/>
               <Button title="PDF olarak gönder" icon={Share2} disabled={shareBusy} onPress={()=>executeHomeShare(false)}/>
             </View>
 
@@ -3311,9 +3346,9 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     {bookReceiver}
     {plusScreenOpen&&<PlusModal onClose={closePlusForm}>
       {({close,dismiss})=><PlusScreen plus={plus}
-        onBack={close} onLegal={()=>dismiss(()=>{setForm('settings');setPolicy('terms');})} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
+        onBack={close} onLegal={id=>dismiss(()=>{setForm('settings');setPolicy(id);})} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
     </PlusModal>}
-    {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} title={form==='settings'?'Ayarlar':form==='feedback'?'Geri bildirim':
+    {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} fixedHeight={form==='settings'} title={form==='settings'?'Ayarlar':form==='feedback'?'Geri bildirim':
       form==='plus'?'DersPDF Plus':form==='plus-theme'?'Temalarım':formTitle} revealBackground={form==='plus-theme'} bottom={form==='plus-theme'&&!wide}
       onClose={plusForm?closePlusForm:form==='feedback'?()=>{Keyboard.dismiss();setForm('settings');}:closeForm}
       footer={form==='settings'||form==='feedback'||plusForm?null:editorActions}>
@@ -3327,7 +3362,9 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     </FloatingPanel>}
     {policy&&<FloatingPanel key={policy} title={policies[policy].title} onClose={()=>setPolicy(null)}>
       <Button quiet title={policy==='terms'?'Gizlilik ve KVKK':'Kullanım şartları'} onPress={()=>setPolicy(policy==='terms'?'privacy':'terms')}/>
-      {policies[policy].sections.map(([title,body])=><View key={title} style={{gap:4,marginVertical:6}}><Text style={ts.field}>{title}</Text><Text selectable style={ts.bodyText}>{body}</Text></View>)}
+      <PolicySections policy={policy}/>
+      {!!legalConfig[policy+'Url']&&<Button quiet title="Web’de aç" onPress={()=>Linking.openURL(legalConfig[policy+'Url'])
+        .catch(()=>Alert.alert('Bağlantı açılamadı','Metne bu ekrandan erişebilirsin.'))}/>}
     </FloatingPanel>}
     {goalTagEditorOpen&&form==='goal'&&<FloatingPanel title="Konu / Etiket seç ve yönet" onClose={()=>{Keyboard.dismiss();setGoalTagEditorOpen(false);}}>
       <CategoryEditor kind="tag" names={tags} selected={tag}
@@ -3340,13 +3377,36 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
 
 const MemoHome=React.memo(Home);
 
+function PolicySections({policy}){
+  const {s:styles}=useTheme();
+  return policies[policy].sections.map(([title,body])=><View key={title} style={{gap:4,marginVertical:6}}>
+    <Text accessibilityRole="header" style={styles.field}>{title}</Text>
+    <Text selectable style={styles.bodyText}>{body}</Text>
+  </View>);
+}
+
+function PrivacyWelcome({onContinue}){
+  const {c,s:styles}=useTheme();
+  return <SafeAreaView style={{flex:1,justifyContent:'center',paddingHorizontal:16,paddingVertical:10}}>
+    <View style={[styles.card,{width:'100%',maxWidth:640,maxHeight:'100%',alignSelf:'center',gap:10,padding:16}]}>
+      <Text accessibilityRole="header" style={styles.title}>Gizlilik ve KVKK</Text>
+      <ScrollView style={{flexGrow:0,flexShrink:1}} contentContainerStyle={{gap:5}}>
+        <Text style={[styles.bodyText,{color:c.ink}]}>Kitaplığın cihazında çalışır. Bu metin verilerin hangi işlemlerde kullanıldığını ve haklarını açıklar.</Text>
+        <PolicySections policy="privacy"/>
+      </ScrollView>
+      <Button primary title="Devam et" onPress={onContinue}/>
+    </View>
+  </SafeAreaView>;
+}
+
 export default function App(){
   const [theme,setTheme]=useState(()=>dashboard().settings?.theme==='dark'?'dark':'light');
   const [themeLibrary,setThemeLibrary]=useState(()=>readThemeLibrary(dashboard().settings));
   const themeLibraryRef=useRef(themeLibrary);
   const appliedMode=useRef(theme);
   const [themeDraft,setThemeDraft]=useState(null);
-  const plus=usePlus();
+  const [privacyNoticeSeen,setPrivacyNoticeSeen]=useState(()=>dashboard().settings?.privacyNoticeVersion===privacyNoticeVersion);
+  const plus=usePlus(privacyNoticeSeen);
   useEffect(()=>{setOutfitPlus(plus.active);},[plus.active]);
   const selectedTheme=themeLibrary.profiles.find(profile=>profile.id===themeLibrary.activeId);
   const themeColors=themeDraft??selectedTheme?.colors;
@@ -3354,7 +3414,7 @@ export default function App(){
   // Okuyucu açık temada çalışır; Plus renkleri yalnızca okuyucudaki vurgu ve düğmelere uygulanır.
   const readerColors=useMemo(()=>plus.active?applyPlusColors(themes.light,themeColors):undefined,[plus.active,themeColors]);
   const [showSplash,setShowSplash]=useState(true);
-  useEffect(()=>{if(!showSplash)runStartupPrompts().catch(()=>{});},[showSplash]);
+  useEffect(()=>{if(!showSplash&&privacyNoticeSeen)runStartupPrompts().catch(()=>{});},[showSplash,privacyNoticeSeen]);
   const previewSplash=useCallback(()=>setShowSplash(true),[]);
   const [snapshot,setSnapshot]=useState(null);
   const [opacity]=useState(()=>new Animated.Value(1));
@@ -3475,8 +3535,11 @@ export default function App(){
     <View style={{flex:1,backgroundColor:colors.canvas}}>
       <View ref={screen} collapsable={false} style={{flex:1,backgroundColor:colors.canvas}}>
         <SafeAreaProvider>
-          <MemoHome theme={theme} readerColors={readerColors} onChangeTheme={changeTheme} onPreviewSplash={previewSplash} setupCovered={showSplash}
-            plus={plus} themeLibrary={themeLibrary} themeActions={themeActions}/>
+          {privacyNoticeSeen?<MemoHome theme={theme} readerColors={readerColors} onChangeTheme={changeTheme} onPreviewSplash={previewSplash} setupCovered={showSplash}
+            plus={plus} themeLibrary={themeLibrary} themeActions={themeActions}/>:<PrivacyWelcome onContinue={()=>{
+              saveSettings({privacyNoticeVersion});
+              setPrivacyNoticeSeen(true);
+            }}/>}
         </SafeAreaProvider>
       </View>
       {snapshot&&<Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

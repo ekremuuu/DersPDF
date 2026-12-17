@@ -3,16 +3,25 @@ import { fetch } from 'expo/fetch';
 import { File, Paths } from 'expo-file-system';
 import * as Linking from 'expo-linking';
 
+function localHost(host){
+  const url=new URL('http://'+host);
+  if(!/^\d+\.\d+\.\d+\.\d+$/.test(url.hostname))throw Error('Yerel Wi-Fi adresi gerekli.');
+  const parts=url.hostname.split('.').map(Number);
+  const [a,b]=parts;
+  if(parts.length===4&&(a===10||a===192&&b===168||a===172&&b>=16&&b<=31||a===127))return url.host;
+  throw Error('QR aktarımı için yerel Wi-Fi adresi gerekli.');
+}
+
 function relay(link){
   if(link&&/^exps?:\/\//i.test(link)){
     const url=new URL(link);
     if(url.host&&url.pathname.endsWith('/--/kitap')){
-      return (url.protocol==='exps:'?'https://':'http://')+url.host+'/derspdf/books';
+      return (url.protocol==='exps:'?'https://':'http://')+localHost(url.host)+'/derspdf/books';
     }
   }
   const host=Constants.expoConfig?.hostUri;
   if(!host)throw Error('Yerel QR paylaşımı için aynı Wi-Fi ağındaki Expo sunucusuna bağlan.');
-  return 'http://'+host+'/derspdf/books';
+  return 'http://'+localHost(host)+'/derspdf/books';
 }
 
 export async function localShareLink(file,name,onProgress,signal){
@@ -50,7 +59,7 @@ export async function downloadLocalShare(id,link,signal,onProgress){
       try{
         if(attempt||!received)onProgress({phase:attempt?'retry':'connecting',received,total});
         if(attempt)await new Promise(resolve=>setTimeout(resolve,attempt*750));
-        const response=await fetch(endpoint,{
+        const response=await fetch(endpoint,{redirect:'error',
           headers:{Range:`bytes=${received}-${received+blockSize-1}`},signal:request.signal
         });
         if(response.status===404)throw new ShareError('Kitap bu sunucuda bulunamadı. Gönderen kişiden yeni bir QR kodu iste.');

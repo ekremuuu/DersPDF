@@ -1,26 +1,27 @@
+import {Alert} from 'react-native';
+import {change,checkInviteInput,clean,empty} from './invite.cjs';
 import { useCallback,useEffect,useRef,useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState,Linking,Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { storePlusStatus } from './store-entitlement.cjs';
-import { adsAvailable, playRewardedAd, purchaseAvailable, purchaseStore } from './plus-services';
+import { adsAvailable, playRewardedAd, purchaseAvailable, purchaseStore, salesAvailable } from './plus-services';
 import { completeVideo, readVideoReward, videoReward } from './video-reward.cjs';
+import { launchPlan } from './plus-plan.cjs';
 
 const LEGACY_REWARD_CACHE='derspdf.plus.videoUntil.v1';
 const REWARD_CACHE='derspdf.plus.videoReward.v2';
 const messageOf=error=>error?.message||'İşlem tamamlanamadı. Biraz sonra tekrar dene.';
 
-const PACKAGE_ORDER=['MONTHLY','ANNUAL'];
-function sortPackages(list){
-  return [...list].sort((a,b)=>(PACKAGE_ORDER.indexOf(a.packageType)+1||99)-(PACKAGE_ORDER.indexOf(b.packageType)+1||99));
-}
-
-export function usePlus(){
+export function usePlus(privacyNoticeSeen){
+  const key='derspdf.invites.v1';
+  const [saved,setSaved]=useState(null);
   const [storePlus,setStorePlus]=useState(false);
   const [reward,setReward]=useState({until:0,progress:0});
   const [now,setNow]=useState(Date.now);
   const [rewardReady,setRewardReady]=useState(false);
   const [preview,setPreview]=useState(false);
-  const [packages,setPackages]=useState([]);
+  const [plans,setPlans]=useState([]);
+  const [loadingPlans,setLoadingPlans]=useState(salesAvailable);
   const [busy,setBusy]=useState(null);
   const [message,setMessage]=useState('');
   const storeRef=useRef(null);
@@ -34,25 +35,32 @@ export function usePlus(){
   },[]);
 
   useEffect(()=>{
+    if(!privacyNoticeSeen)return;
     let active=true, sdk;
+    SecureStore.getItemAsync(key).then(raw=>{
+      if(active)setSaved(raw?JSON.parse(raw):empty);
+    }).catch(()=>setMessage('Davet kaydı okunamadı.'));
     purchaseStore().then(async value=>{
       if(!active||!value)return;
       sdk=value;
       storeRef.current=value;
       sdk.addCustomerInfoUpdateListener(updatePurchase);
-      const [info,offers]=await Promise.allSettled([sdk.getCustomerInfo(),sdk.getOfferings()]);
-      if(!active)return;
-      if(info.status==='fulfilled')updatePurchase(info.value);
-      if(offers.status==='fulfilled')setPackages(sortPackages(offers.value.current?.availablePackages||[]));
-    }).catch(()=>{});
-    if(adsAvailable)(async()=>{
+      const customer=sdk.getCustomerInfo().then(info=>{if(active)updatePurchase(info);});
+      const offerings=salesAvailable?sdk.getOfferings().then(offers=>{
+        if(!active)return;
+        const candidates=(offers.current?.availablePackages||[]).map(pkg=>launchPlan(pkg,Platform.OS));
+        setPlans(['MONTHLY','ANNUAL'].map(type=>candidates.find(plan=>plan?.type===type)).filter(Boolean));
+      }).finally(()=>{if(active)setLoadingPlans(false);}):null;
+      await Promise.allSettled([customer,offerings]);
+    }).catch(()=>{if(active)setLoadingPlans(false);});
+    (async()=>{
       const cached=await SecureStore.getItemAsync(REWARD_CACHE);
       const legacy=cached===null?await SecureStore.getItemAsync(LEGACY_REWARD_CACHE):null;
       if(!active)return;
       setReward(readVideoReward(cached,legacy));
       setNow(Date.now());
       setRewardReady(true);
-    })().catch(()=>{if(active)setMessage('Video ödülü için cihaz depolamasına erişilemedi.');});
+    })().catch(()=>{if(active&&adsAvailable)setMessage('Video ödülü için cihaz depolamasına erişilemedi.');});
     const app=AppState.addEventListener('change',state=>{
       if(state!=='active')return;
       storeRef.current?.getCustomerInfo().then(info=>{if(active)updatePurchase(info);}).catch(()=>{});
@@ -60,17 +68,32 @@ export function usePlus(){
     });
     return ()=>{
       active=false;
+      storeRef.current=null;
       sdk?.removeCustomerInfoUpdateListener(updatePurchase);
       app.remove();
     };
-  },[updatePurchase]);
+  },[privacyNoticeSeen,updatePurchase]);
 
+  const invite=clean(saved,now);
+  const inviteRemaining=Math.max(0,invite.until-now);
+  const waitingForAction=!!busy&&busy!=='expire';
+  useEffect(()=>{
+    if(!saved||waitingForAction||action.current)return;
+    const next=clean(saved,now);
+    if(JSON.stringify(next)!==JSON.stringify(saved)){
+      run('expire',async()=>{
+        await SecureStore.setItemAsync(key,JSON.stringify(next));
+        setSaved(next);
+      });
+    }
+  },[now,saved,waitingForAction]);
   const {remaining,wait}=videoReward(reward.until,now);
   useEffect(()=>{
-    if(!remaining)return;
-    const timer=setTimeout(()=>setNow(Date.now()),Math.min(60000,remaining,wait||Infinity));
+    const expiry=Math.min(invite.sent?.end||Infinity,invite.received?.end||Infinity)-now;
+    if(!remaining&&!inviteRemaining&&!isFinite(expiry))return;
+    const timer=setTimeout(()=>setNow(Date.now()),Math.min(60000,expiry,inviteRemaining||Infinity,remaining||Infinity,wait||Infinity));
     return ()=>clearTimeout(timer);
-  },[now,remaining,wait]);
+  },[now,remaining,wait,saved]);
 
   async function run(name,work){
     if(action.current)return false;
@@ -91,14 +114,41 @@ export function usePlus(){
 
   const rewardActive=remaining>0;
   return {
-    active:storePlus||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardWait:wait,rewardProgress:reward.progress,
-    preview,packages,busy,message,
-    purchaseAvailable,adsAvailable,rewardReady,
+    invite,inviteReady:!!saved,inviteRemaining,
+    resetTestInvite:()=>run('test-reset',async()=>{
+      await SecureStore.deleteItemAsync(key);
+      setSaved(empty);
+      setNow(Date.now());
+    }),
+    updateInvite:(kind,input)=>run('invite',async()=>{
+      if(!saved)return;
+      try{
+        checkInviteInput(kind,input);
+        const {isRunningInExpoGo,requireOptionalNativeModule}=require('expo');
+        if(!requireOptionalNativeModule('ExpoCrypto')){
+          throw Error('Davet kodlarını kullanmak için DersPDF’nin yeni derlemesini yükle.');
+        }
+        const version=isRunningInExpoGo()
+          ?require('expo-constants').default.expoConfig?.version
+          :require('expo-application').nativeApplicationVersion;
+        const next=await change(saved,kind,input,Date.now(),require('expo-crypto'),version);
+        await SecureStore.setItemAsync(key,JSON.stringify(next));
+        setSaved(next);
+        setNow(Date.now());
+        if(kind==='redeem')Alert.alert(next.count?'Davet doğrulandı':'14 gün ücretsiz Plus kazandın',next.count?(3-next.count)+' davet kaldı.':'Ödülün bu cihaza eklendi.');
+      }catch(error){
+        Alert.alert('Davet tamamlanamadı',messageOf(error));
+        throw error;
+      }
+    }),
+    active:storePlus||inviteRemaining>0||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardWait:wait,rewardProgress:reward.progress,
+    preview,plans,loadingPlans,busy,message,
+    purchaseAvailable,salesAvailable,adsAvailable,rewardReady,
     togglePreview:()=>{if(__DEV__)setPreview(value=>!value);},
     clearMessage:()=>setMessage(''),
-    purchase:pkg=>run('purchase',async()=>{
-      if(!storeRef.current||!pkg)throw Error('Abonelik seçeneği şu anda hazır değil.');
-      const {customerInfo}=await storeRef.current.purchasePackage(pkg);
+    purchase:plan=>run('purchase',async()=>{
+      if(!salesAvailable||!storeRef.current||!plans.includes(plan))throw Error('Abonelik seçeneği şu anda hazır değil.');
+      const {customerInfo}=await storeRef.current.purchasePackage(plan.package);
       if(updatePurchase(customerInfo)==='inactive')setMessage('Mağaza onayı bekleniyor.');
     }),
     restore:()=>run('restore',async()=>{
@@ -107,6 +157,13 @@ export function usePlus(){
       const status=updatePurchase(info);
       if(status==='active')setMessage('Satın alımın doğrulandı. Plus özelliklerin açık.');
       if(status==='inactive')setMessage('Aktif Plus aboneliği bulunamadı. Satın alırken kullandığın mağaza hesabıyla giriş yaptığını kontrol et.');
+    }),
+    manage:()=>run('manage',async()=>{
+      if(Platform.OS==='ios'&&storeRef.current){
+        try{await storeRef.current.showManageSubscriptions();return;}catch{}
+      }
+      const url=Platform.OS==='ios'?'https://apps.apple.com/account/subscriptions':'https://play.google.com/store/account/subscriptions';
+      await Linking.openURL(url).catch(()=>{throw Error('Abonelik ekranı açılamadı. Mağaza uygulamasındaki Abonelikler bölümünü kullan.');});
     }),
     watchAd:()=>run('video',async()=>{
       if(storePlus||!rewardReady)return;

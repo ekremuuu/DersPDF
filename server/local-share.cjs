@@ -5,8 +5,31 @@ const { pipeline } = require('node:stream/promises');
 
 const route = '/derspdf/books';
 const bookRoute = /^\/derspdf\/books\/([a-f0-9-]{36})$/;
+const shareFile = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.(?:pdf|part)$/;
+const shareLifetime = 60 * 60 * 1000;
+const cleanupInterval = 60 * 1000;
+
+async function cleanExpiredShares(directory) {
+  const cutoff = Date.now() - shareLifetime;
+  const files = await fs.readdir(directory, { withFileTypes: true });
+  for (const file of files) {
+    if (!file.isFile() || !shareFile.test(file.name)) continue;
+    const pdf = path.join(directory, file.name);
+    try {
+      if ((await fs.stat(pdf)).mtimeMs <= cutoff) await fs.rm(pdf, { force: true });
+    } catch (error) {
+      if (error.code !== 'ENOENT') console.warn('DersPDF QR dosyası temizlenemedi:', error.code);
+    }
+  }
+}
 
 module.exports = function localShare(next, directory) {
+  const cleanup = () => cleanExpiredShares(directory).catch(error => {
+    if (error.code !== 'ENOENT') console.warn('DersPDF QR paylaşım dizini temizlenemedi:', error.code);
+  });
+  cleanup();
+  setInterval(cleanup, cleanupInterval).unref();
+
   return async (request, response, ...args) => {
     const pathname = (request.url || '').split('?')[0];
     const book = bookRoute.exec(pathname);
@@ -39,7 +62,8 @@ module.exports = function localShare(next, directory) {
 
       if (request.method === 'GET' && book) {
         const pdf = path.join(directory, book[1] + '.pdf');
-        const { size } = await fs.stat(pdf);
+        const { size, mtimeMs } = await fs.stat(pdf);
+        if (mtimeMs <= Date.now() - shareLifetime) return response.writeHead(404).end();
         const range = /^bytes=(\d+)-(\d*)$/.exec(request.headers.range || '');
         const start = range ? Number(range[1]) : 0;
         const end = range?.[2] ? Math.min(Number(range[2]), size - 1) : size - 1;

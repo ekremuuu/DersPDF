@@ -492,6 +492,14 @@ export function removeGoal(subject, tag = '') {
   if (!cleanTag) db.runSync('DELETE FROM goals WHERE subject=?', subject);
 }
 
+export function resetTestSetup() {
+  db.withTransactionSync(() => {
+    setPref('onboarded', false);
+    setPref('studyProfile', null);
+    setPref('planSubjects', []);
+  });
+}
+
 export function saveSetup({ subjects, customSubjects, plans, profile, pendingTags=[] }) {
   db.withTransactionSync(() => {
     const selected = [...new Set(subjects.map(v => v.trim()).filter(Boolean))];

@@ -1,6 +1,7 @@
 // Publish docs/legal/ on any public HTTPS static host. No cookies, scripts or login.
 const fs=require('node:fs'),path=require('node:path');
-const docs=require('../mobile/policies.json');
+const {readLegalConfig,resolvePolicies}=require('../mobile/legal-content.cjs');
+const docs=resolvePolicies(readLegalConfig(process.env));
 const out=path.join(__dirname,'../docs/legal');
 fs.mkdirSync(out,{recursive:true});
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');

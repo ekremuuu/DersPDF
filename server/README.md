@@ -7,10 +7,12 @@ Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Mobil uyg
 1. App Store Connect ve Google Play Console’da otomatik yenilenen abonelik ürünlerini oluştur: bir aylık ve bir yıllık plan. Fiyatları mağazadan belirle.
 2. RevenueCat’te ürünleri `derspdf_plus` yetkisine bağla. Etkin sunumun paketlerine **Monthly** ve **Annual** paketlerini ekle. Uygulama fiyatı ve dönemi mağazadan alır.
 3. Derleme ortamına `EXPO_PUBLIC_REVENUECAT_IOS_KEY` ve `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` değişkenlerine platforma ait herkese açık SDK anahtarlarını gir. Satın alım ve geri yüklemeyi mağaza test hesabıyla, yerel uygulama derlemesinde dene.
+4. Satış varsayılan olarak kapalıdır. Türkiye sözleşme modelini ve mağaza akışını [yayın kontrollerine](../docs/store-privacy.md) göre doğruladıktan sonra, yayıncı bilgileri ve iki hukuk bağlantısıyla birlikte `DERSPDF_ENABLE_PLUS_SALES=true` ayarla. Test derlemesinde aynı ayarı kullanarak aylık ve yıllık planları kontrol et. Mevcut abonelerin geri yükleme ve yönetim akışları satış kapalıyken de RevenueCat anahtarıyla çalışır.
 
 ## Mobil reklam ve bağlantı paylaşımı
 
 1. AdMob'da her platform için uygulama kimliği ve ödüllü reklam birimi oluştur. Native derleme ortamında `DERSPDF_ADMOB_ANDROID_APP_ID` / `DERSPDF_ADMOB_IOS_APP_ID` ve `EXPO_PUBLIC_DERSPDF_REWARDED_ANDROID` / `EXPO_PUBLIC_DERSPDF_REWARDED_IOS` değerlerini ayarla. Test derlemesinde AdMob test kimliklerini kullan. Sunucu tarafı reklam geri çağrısı gerekmez.
+   Ödüllü reklam varsayılan olarak kapalıdır. Hedef kitle, mağaza kuralları ve veri akışı doğrulandıktan sonra yayıncı bilgileri ve hukuk bağlantılarıyla birlikte `DERSPDF_ENABLE_REWARDED_ADS=true` ayarlanabilir.
 2. `EXPO_PUBLIC_DERSPDF_INSTALL_URL` değişkenine herkese açık HTTPS kurulum adresi ekleyince Plus ekranında **Arkadaşına öner** düğmesi görünür.
 3. Cihazda videoyu tamamlamayı, erken kapatmayı, video bulunamamasını ve dört tamamlanan videoyla 48 saate ulaşmayı dene. Uygulamayı yeniden açıp hem ilk video ilerlemesini hem kalan süreyi kontrol et.
 

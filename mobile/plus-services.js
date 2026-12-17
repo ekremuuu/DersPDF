@@ -11,7 +11,9 @@ const adUnit=Platform.OS==='ios'
   :process.env.EXPO_PUBLIC_DERSPDF_REWARDED_ANDROID;
 
 export const purchaseAvailable=!!(canUseNative&&purchaseKey);
-export const adsAvailable=!!(canUseNative&&adUnit&&Constants.expoConfig?.extra?.derspdfAds?.[Platform.OS]);
+export const salesAvailable=purchaseAvailable&&Constants.expoConfig?.extra?.derspdfPlusSales===true;
+const testAds=Constants.expoConfig?.extra?.derspdfTestAds===true;
+export const adsAvailable=!!(canUseNative&&(testAds||(!__DEV__&&adUnit&&Constants.expoConfig?.extra?.derspdfAds?.[Platform.OS])));
 
 export async function purchaseStore(){
   if(!purchaseAvailable)return null;
@@ -30,7 +32,7 @@ export async function playRewardedAd(onEarned){
     tagForUnderAgeOfConsent:true,
   });
   await ads.default().initialize();
-  const video=ads.RewardedAd.createForAdRequest(adUnit,{
+  const video=ads.RewardedAd.createForAdRequest(testAds?ads.TestIds.REWARDED:adUnit,{
     requestNonPersonalizedAdsOnly:true,
   });
   return new Promise((resolve,reject)=>{

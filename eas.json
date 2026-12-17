@@ -7,7 +7,21 @@
       "developmentClient": true,
       "distribution": "internal"
     },
+    "rewarded-test": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "rewarded-test",
+      "env": { "DERSPDF_TEST_ADS": "true" }
+    },
+    "ios-preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "channel": "ios-preview",
+      "env": { "DERSPDF_TEST_RESET": "true" },
+      "ios": { "autoIncrement": true }
+    },
     "production": {
+      "env": { "DERSPDF_ENABLE_PLUS_SALES": "true" },
       "distribution": "store",
       "environment": "production",
       "channel": "main",

@@ -9,6 +9,7 @@ derspdf-plus.sqlite*
 .agents/
 .claude/
 prototype-web/
+/ios/
 android/.gradle/
 android/.kotlin/
 android/build/

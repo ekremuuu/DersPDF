@@ -1,8 +1,9 @@
+import {InvitePanel} from './invite-panel';
 import React,{createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, Pressable, Share, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg,{Circle,Defs,LinearGradient,Path,RadialGradient,Rect,Stop} from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Gift, GraduationCap, Lock, NotebookPen, Pencil, Play, Plus, Share2, Sparkles, Star, Trash2, Users } from 'lucide-react-native';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Gift, GraduationCap, Lock, NotebookPen, Pencil, Play, Plus, Share2, Sparkles, Star, Trash2, Users, X } from 'lucide-react-native';
 import { Button, EntryMotion, themes, useTheme } from './ui';
 import { VisualColorPicker } from './reader-widgets';
 import { PlusDuriStage } from './plus-duri-stage';
@@ -19,7 +20,7 @@ function duration(ms){
 export function PlusHomeShortcut({onPress}){
   const {c,s}=useTheme();
   return <Pressable accessibilityRole="button" accessibilityLabel={["Plus’a ücretsiz katıl",...PLUS_FEATURES.filter(item=>!item.preview).map(item=>item.short)].join(", ")}
-    accessibilityHint="Plus özelliklerini ve ücretsiz erişim seçeneklerini açar"
+    accessibilityHint="Plus özelliklerini ve erişim seçeneklerini açar"
     onPress={onPress} style={({pressed})=>[layout.shortcut,{
       backgroundColor:c.lavender,borderColor:c.line,borderBottomColor:c.btnLip,
     },pressed&&s.pressed]}>
@@ -125,10 +126,10 @@ function makeStyles(u,wide,compact){
     btn:{minHeight:44,borderRadius:n(12),borderWidth:1.5,borderColor:'rgba(255,255,255,0.72)',borderBottomWidth:4,paddingVertical:n(8),paddingHorizontal:n(8),alignItems:'center',justifyContent:'center',overflow:'hidden'},
     btnShine:{position:'absolute',top:0,left:0,right:0,height:'45%',backgroundColor:'rgba(255,255,255,0.28)'},
     btnLabel:{fontWeight:'900',fontSize:n(18),letterSpacing:0.25,textAlign:'center'},
-    btnSub:{fontWeight:'700',fontSize:n(10.5),marginTop:1,textAlign:'center',opacity:0.85},
+    btnSub:{fontWeight:'700',fontSize:Math.max(13,n(13)),marginTop:2,textAlign:'center'},
     pressed:{transform:[{translateY:2}]},
-    linkRow:{flexDirection:'row',justifyContent:'space-between',gap:n(6)},
-    link:{color:'#FFFFFF',fontWeight:'800',fontSize:n(10.5),textAlign:'center',textDecorationLine:'underline'},
+    link:{color:'#FFFFFF',fontWeight:'800',fontSize:14,textAlign:'center',textDecorationLine:'underline'},
+    purchaseNote:{color:'#FFF3D9',fontSize:14,lineHeight:20,textAlign:'center'},
     dim:{opacity:0.7},
     message:{color:'#FFFFFF',fontWeight:'700',fontSize:n(11),textAlign:'center',paddingHorizontal:n(8)},
     devBtn:{alignSelf:'center',paddingVertical:n(6),paddingHorizontal:n(12),marginTop:n(4),borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,0.3)',backgroundColor:'#392567'},
@@ -285,8 +286,8 @@ function Button3D({tone,label,sub,onPress,disabled,dimWhenDisabled=true,accessib
     style={({pressed})=>[ps.btn,{borderBottomColor:tone.lip,shadowColor:tone.glow},pressed&&!disabled&&ps.pressed,disabled&&dimWhenDisabled&&ps.dim]}>
     <Fill stops={tone.stops} radius={14}/>
     <View pointerEvents="none" style={ps.btnShine}/>
-    <Text style={[ps.btnLabel,{color:tone.text}]} numberOfLines={1} adjustsFontSizeToFit>{label}</Text>
-    {!!sub&&<Text style={[ps.btnSub,{color:tone.text}]} numberOfLines={1} adjustsFontSizeToFit>{sub}</Text>}
+    <Text style={[ps.btnLabel,{color:tone.text}]}>{label}</Text>
+    {!!sub&&<Text style={[ps.btnSub,{color:tone.text}]}>{sub}</Text>}
   </Pressable>;
 }
 
@@ -342,7 +343,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
     Math.min(1.18,usableWidth/1080,usableHeight/700);
   const ps=useMemo(()=>makeStyles(u,wide,compact),[u,wide,compact]);
   const ctx=useMemo(()=>({ps,u}),[ps,u]);
-  const {busy,message,packages,storePlus,rewardRemaining,rewardWait,rewardProgress,preview}=plus;
+  const {busy,message,plans,loadingPlans,storePlus,rewardRemaining,rewardWait,rewardProgress,preview}=plus;
   const [duriVisit,setDuriVisit]=useState(null);
   const [openingFeature,setOpeningFeature]=useState(null);
   const [feature,setFeature]=useState(null);
@@ -366,12 +367,10 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
     },245);
   }
 
-  const monthly=packages.find(pkg=>pkg.packageType==='MONTHLY');
-  const annual=packages.find(pkg=>pkg.packageType==='ANNUAL');
-  const primaryPackage=monthly||annual;
-  const primaryPeriod=monthly?'Aylık':'Yıllık';
-  const [section,setSection]=useState('paid');
-  const sectionTabs=!storePlus&&<View accessibilityRole="tablist" style={{flexDirection:'row',gap:6}}>
+  const [inviteOpen,setInviteOpen]=useState(false);
+  const hasRewards=!storePlus;
+  const [section,setSection]=useState(storePlus?'paid':'free');
+  const sectionTabs=hasRewards&&<View accessibilityRole="tablist" style={{flexDirection:'row',gap:6}}>
     {[['paid','Abonelik',PAID_TONE],['free','Ücretsiz Plus',FREE_TONE]].map(([id,label,tone])=>{
       const selected=section===id;
       return <Pressable key={id} accessibilityRole="tab" accessibilityState={{selected}} onPress={()=>setSection(id)}
@@ -388,7 +387,6 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       await Share.share({message:`DersPDF’de birlikte çalışalım.\n${installUrl}`});
     }catch(error){Alert.alert('Bağlantı paylaşılamadı',error.message);}
   }
-  const buyDisabled=!!busy||!primaryPackage;
   const videoStatus=busy==='video'?'Video bekleniyor…':!plus.adsAvailable?'Bu sürümde video kullanılamıyor':
     rewardWait?`${duration(rewardWait)} sonra tekrar izle`:!plus.rewardReady?'Hazırlanıyor…':`${rewardProgress}/2 video tamamlandı`;
   const titleSize=Math.round((wide?51:35)*u);
@@ -411,23 +409,34 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       </View>
     </View>
     <View style={ps.cardFoot}>
-      {storePlus?<Button3D tone={GREEN_BTN} label="Aboneliğin aktif" disabled dimWhenDisabled={false} onPress={()=>{}}/>
-        :<Button3D tone={GOLD_BTN} label={primaryPackage?`${primaryPeriod} ${primaryPackage.product.priceString}`:'Plus aboneliği'}
-          sub={primaryPackage?(monthly?'Her ay otomatik yenilenir':'Her yıl otomatik yenilenir'):plus.purchaseAvailable?'Teklif şu an yüklenemedi':'Mağazada açılacak'}
-          disabled={buyDisabled} dimWhenDisabled={false} onPress={()=>plus.purchase(primaryPackage)}
-          accessibilityLabel={primaryPackage?`${primaryPeriod} Plus, ${primaryPackage.product.priceString}`:'Plus aboneliği'}/>}
+      {storePlus?<Button3D tone={GREEN_BTN} label="Aboneliğin aktif" disabled dimWhenDisabled={false}/>
+        :plans.length>0?<>
+          <Text style={ps.purchaseNote}>Plus isteğe bağlıdır. Seçtiğin plan mağazanın ödeme onayını açar. Yenilemeyi mağazanın Abonelikler bölümünden iptal edebilirsin.</Text>
+          {plans.map(plan=><Button3D key={plan.type} tone={GOLD_BTN} label={plan.name+' · '+plan.price}
+            sub={plan.renewal} accessibilityLabel={[plan.name,plan.price,plan.renewal,'Mağazada ödeme onayına devam et'].join(', ')}
+            disabled={!!busy} onPress={()=>plus.purchase(plan)}/>)}
+        </>:<Text accessibilityLiveRegion="polite" style={ps.purchaseNote}>
+          {loadingPlans?'Abonelik planları yükleniyor…':plus.salesAvailable?'Abonelik planları şu anda yüklenemedi.':'Yeni abonelik şu anda kullanılamıyor.'}
+        </Text>}
       {plus.active&&!!onEditTheme&&!(compact&&landscape)&&<Button3D tone={storePlus?GOLD_BTN:MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
-      {!storePlus&&plus.purchaseAvailable&&<>
-        {!!monthly&&!!annual&&<View style={ps.linkRow}><Pressable accessibilityRole="button" hitSlop={6} disabled={!!busy} onPress={()=>plus.purchase(annual)}>
-          <Text style={ps.link} numberOfLines={1}>Yıllık {annual.product.priceString}</Text>
-        </Pressable></View>}
-        <Button3D tone={MUTED_BTN} label={busy==='restore'?'Kontrol ediliyor…':'Satın alımımı kontrol et'}
-          sub="Mevcut aboneliğini geri yükler" disabled={!!busy} onPress={plus.restore}/>
-      </>}
+      {plus.purchaseAvailable&&<View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',columnGap:16}}>
+        <Pressable accessibilityRole="button" disabled={!!busy} style={{minHeight:44,justifyContent:'center'}} onPress={plus.manage}>
+          <Text style={ps.link}>Aboneliği yönet veya iptal et</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={!!busy} style={{minHeight:44,justifyContent:'center'}} onPress={plus.restore}>
+          <Text style={ps.link}>{busy==='restore'?'Kontrol ediliyor…':'Satın alımları geri yükle'}</Text>
+        </Pressable>
+      </View>}
+      <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',columnGap:16}}>
+        {[['terms','Kullanım şartları'],['privacy','Gizlilik ve KVKK']].map(([id,label])=><Pressable key={id}
+          accessibilityRole="button" style={{minHeight:44,justifyContent:'center'}} onPress={()=>onLegal(id)}>
+          <Text style={ps.link}>{label}</Text>
+        </Pressable>)}
+      </View>
     </View>
   </GlowCard>;
 
-  const freeCard=!storePlus&&<GlowCard tone={FREE_TONE}>
+  const freeCard=hasRewards&&<GlowCard tone={FREE_TONE}>
     {!compact&&<><Medal stops={MINT_MEDAL} icon={Gift} iconColor="#C5FFF5" glow="#A8FFF6" visited={duriVisit==='rewards'}/>
     <View style={ps.cardHead}>
       <Text style={ps.cardTitle} numberOfLines={1} adjustsFontSizeToFit>Ücretsiz Plus</Text>
@@ -436,25 +445,29 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       <Fill stops={[['0','#164C63'],['1','#092C44']]} radius={12*u}/>
       <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>Davet ve video ödülleri</Text>
       <View style={ps.taskList}>
-        <RewardCard tone={INVITE_TONE} badge="Yakında" Icon={Users} title="Arkadaşını davet et" meta="Davetler henüz açık değil" disabled/>
+        <RewardCard tone={INVITE_TONE} badge="3 davet · +14 gün" Icon={Users} title="Arkadaşını davet et"
+          meta={(3-plus.invite.count)+' davet kaldı'} onPress={()=>setInviteOpen(true)}/>
+        {plus.inviteRemaining>0&&<Text style={ps.cardNote}>Davet ödülü · {duration(plus.inviteRemaining)}</Text>}
         <RewardCard tone={AD_TONE} badge="2 video · +24 saat" Icon={Play} title="Ödüllü video izle" meta={videoStatus}
           progress={rewardProgress*50} progressLabel={`${rewardProgress}/2 video tamamlandı`}
-          disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={plus.watchAd}/>
+          disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={()=>Alert.alert('Ödüllü video','Google AdMob kişiselleştirilmemiş reklam için IP, cihaz tanımlayıcıları, etkileşim ve tanılama verilerini yurt dışında işleyebilir. Video izlemeden de uygulamayı kullanabilirsin.',[
+            {text:'Vazgeç',style:'cancel'},{text:'Gizlilik',onPress:()=>onLegal('privacy')},{text:'Videoyu aç',onPress:plus.watchAd}
+          ])}/>
       </View>
     </View>
     <View style={ps.cardFoot}>
-      <Text style={ps.cardNote}>{rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)} · En fazla 48 saat`:'Bu cihazda en fazla 48 saat biriktir.'}</Text>
+      <Text style={ps.cardNote}>{rewardRemaining?`Video ödülü: ${duration(rewardRemaining)} · En fazla 48 saat`:'Videolarla en fazla 48 saat biriktir.'}</Text>
     </View>
   </GlowCard>;
 
   const center=<View style={ps.center}>
-     <StageDecorations active={motion&&!feature}/>
+     <StageDecorations active={motion&&!feature&&!inviteOpen}/>
     {(!compact||usableHeight>540)&&<View style={ps.bubble}>
       <Text style={ps.bubbleText} numberOfLines={1} adjustsFontSizeToFit>Merhaba, ben Duri.</Text>
       <View style={ps.bubbleTail}/>
     </View>}
-    <PlusDuriStage size={Math.round(compact?Math.min(landscape?170:150,usableHeight*(landscape?.35:.15)):300*u)} wide={wide} hasRewards={!storePlus}
-       paused={!!feature||!!openingFeature} pointing={!!openingFeature} onVisit={setDuriVisit}/>
+    <PlusDuriStage size={Math.round(compact?Math.min(landscape?170:150,usableHeight*(landscape?.35:.15)):300*u)} wide={wide} hasRewards={hasRewards}
+       paused={!!feature||!!openingFeature||inviteOpen} pointing={!!openingFeature} onVisit={setDuriVisit}/>
     {(!compact||landscape)&&<View style={ps.ribbon}>
       <View pointerEvents="none" style={[ps.ribbonTail,{left:-11}]}/>
       <View pointerEvents="none" style={[ps.ribbonTail,{right:-11}]}/>
@@ -498,12 +511,12 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
           </Pressable>
            {compact&&<View accessibilityRole="header" style={{flex:1,alignItems:'center'}}><OutlinedTitle size={Math.round(27*u)} color="#FFD05F">DersPDF Plus</OutlinedTitle></View>}
            {canShareApp&&<Pressable accessibilityRole="button" accessibilityLabel="Arkadaşına öner" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} onPress={shareApp}><Share2 size={19} color="#FFFFFF"/></Pressable>}
-          <Pressable accessibilityRole="button" accessibilityLabel="Abonelik ve kullanım şartları" style={{marginLeft:'auto',minHeight:44,justifyContent:'center'}} onPress={onLegal}><Text style={ps.link}>Şartlar</Text></Pressable>
           {compact&&(__DEV__?<Pressable accessibilityRole="button" style={ps.devBtn} onPress={plus.togglePreview}><Text style={ps.ghostText}>{preview?'Önizlemeyi kapat':'Plus’ı önizle'}</Text></Pressable>:<View style={{width:44}}/>)}
         </View>
       </View>
 
-      {compact?<View style={[sidePadding,{flex:1,paddingBottom:insets.bottom+4,flexDirection:landscape?'row':'column',alignItems:'center',justifyContent:'center',gap:6}]}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{flexGrow:1}}>
+      {compact?<View style={[sidePadding,{flexGrow:1,paddingBottom:insets.bottom+4,flexDirection:landscape?'row':'column',alignItems:'center',justifyContent:'center',gap:6}]}>
         <View style={landscape?{flex:.7,gap:8}:{width:'100%'}}>{center}{landscape&&sectionTabs}
           {landscape&&plus.active&&!!onEditTheme&&<Button3D tone={MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
         </View>
@@ -514,7 +527,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
           </EntryMotion>
           {!!message&&<EntryMotion from="top" motionKey={message}><Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text></EntryMotion>}
         </View>
-      </View>:<View style={[ps.layout,sidePadding,{flex:1,paddingTop:4,paddingBottom:insets.bottom+14}]}>
+      </View>:<View style={[ps.layout,sidePadding,{flexGrow:1,paddingTop:4,paddingBottom:insets.bottom+14}]}>
         <View style={ps.stage}>
           <View style={ps.titleWrap} accessibilityRole="header" accessible accessibilityLabel="DersPDF Plus">
             {wide&&<Sparkle size={34} style={{left:-21*u,top:'35%'}}/>}
@@ -533,6 +546,30 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
           </Pressable>}
         </View>
       </View>}
+      </ScrollView>
+
+      {inviteOpen&&<Modal transparent visible animationType={motion?'fade':'none'} onRequestClose={()=>setInviteOpen(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':'height'} style={{flex:1,justifyContent:'center',
+          alignItems:'center',paddingHorizontal:16,paddingTop:insets.top+12,paddingBottom:insets.bottom+12}}>
+          <Pressable accessible={false} onPress={()=>setInviteOpen(false)}
+            style={[StyleSheet.absoluteFill,{backgroundColor:'rgba(14,9,31,0.66)'}]}/>
+          <EntryMotion from="bottom" style={{width:'100%',maxWidth:wide?620:460,maxHeight:'100%',flexShrink:1,
+            backgroundColor:'#10344B',borderColor:'#70DCD6',borderWidth:1,borderRadius:20,padding:wide?24:16}}>
+            <View accessibilityViewIsModal style={{flexShrink:1,gap:10}}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:8}}>
+                <Text accessibilityRole="header" style={{flex:1,color:'#D4FBF1',fontSize:20,fontWeight:'800'}}>Arkadaşını davet et</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={()=>setInviteOpen(false)}
+                  style={{width:44,height:44,borderRadius:12,backgroundColor:'#1D5067',alignItems:'center',justifyContent:'center'}}>
+                  <X size={22} color="#D4FBF1"/>
+                </Pressable>
+              </View>
+              <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flexShrink:1,flexGrow:0}}>
+                <InvitePanel plus={plus}/>
+              </ScrollView>
+            </View>
+          </EntryMotion>
+        </KeyboardAvoidingView>
+      </Modal>}
 
       {feature&&<PlusFeaturePreview key={feature.id} item={feature} motion={motion} accent={TILE_COLOR[feature.id][0]}
         onClose={()=>setFeature(null)}/>}

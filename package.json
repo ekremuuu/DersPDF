@@ -12,11 +12,19 @@
   "author": "",
   "license": "ISC",
   "type": "commonjs",
+  "expo": {
+    "doctor": {
+      "appConfigFieldsNotSyncedCheck": {
+        "enabled": false
+      }
+    }
+  },
   "dependencies": {
     "expo": "~58.1.4",
     "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-dev-client": "~58.0.23",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.18",

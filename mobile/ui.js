@@ -410,66 +410,19 @@ export function EntryMotion({motionKey,children,style,pointerEvents,from='bottom
 // Ölçülü açılma/kapanma: arama çubuğu veya satır içi detaylar ışınlanmak yerine akıcı açılıp kapanır.
 export function CollapsibleReveal({open,children,style,contentStyle,onOpened}){
   const enabled=useMotionEnabled();
-  const [mounted,setMounted]=useState(open);
-  const [measured,setMeasured]=useState(0);
-  const [settled,setSettled]=useState(open);
-  const progress=useRef(new Animated.Value(open?1:0)).current;
   const openedRef=useRef(onOpened);
   openedRef.current=onOpened;
-  const pendingOpen=useRef(false);
-
-  useEffect(()=>{
-    if(open){
-      setMounted(true);
-      if(!enabled){
-        progress.setValue(1);
-        setSettled(true);
-        if(!settled)openedRef.current?.();
-        return;
-      }
-      if(!settled)pendingOpen.current=true;
-      if(measured>0&&!settled){
-        const anim=Animated.timing(progress,{toValue:1,duration:210,easing:Easing.out(Easing.cubic),useNativeDriver:false,isInteraction:false});
-        anim.start(({finished})=>{
-          if(finished){
-            setSettled(true);
-            if(pendingOpen.current){pendingOpen.current=false;openedRef.current?.();}
-          }
-        });
-        return ()=>anim.stop();
-      }
-    }else if(mounted){
-      pendingOpen.current=false;
-      setSettled(false);
-      if(!enabled){
-        progress.setValue(0);
-        setMounted(false);
-        return;
-      }
-      const anim=Animated.timing(progress,{toValue:0,duration:170,easing:Easing.inOut(Easing.cubic),useNativeDriver:false,isInteraction:false});
-      anim.start(({finished})=>{if(finished){setMounted(false);setMeasured(0);}});
-      return ()=>anim.stop();
-    }
-  },[open,enabled,measured,mounted,settled,progress]);
-
-  if(!mounted)return null;
-
-  const measuring=enabled&&open&&!settled&&measured===0;
-  const constrainHeight=enabled&&measured>0&&!(open&&settled);
-  const heightStyle=measuring
-    ?{height:0}
-    :constrainHeight
-    ?{maxHeight:progress.interpolate({inputRange:[0,1],outputRange:[0,measured+4]})}
-    :null;
-
-  return <Animated.View pointerEvents={open?'auto':'none'} style={[style,heightStyle,{overflow:constrainHeight||measuring?'hidden':'visible',opacity:enabled?(measured>0||settled?progress:0):1}]}>
-    <Animated.View
-      onLayout={({nativeEvent:{layout:{height}}})=>{
-        if(height>0&&Math.abs(height-measured)>1)setMeasured(height);
-      }}
-      style={[measuring&&{position:'absolute',left:0,right:0,top:0},contentStyle,enabled&&{transform:[{translateY:progress.interpolate({inputRange:[0,1],outputRange:[-8,0]})}]}]}>
-      {children}
-    </Animated.View>
+  const progress=useRef(new Animated.Value(open?1:0)).current;
+  useLayoutEffect(()=>{
+    if(!open){progress.setValue(0);return;}
+    if(!enabled){progress.setValue(1);return;}
+    Animated.timing(progress,{toValue:1,duration:140,useNativeDriver:true,isInteraction:false}).start();
+    return ()=>progress.stopAnimation();
+  },[open,enabled,progress]);
+  useEffect(()=>{if(open)openedRef.current?.();},[open]);
+  if(!open)return null;
+  return <Animated.View style={[style,{opacity:enabled?progress:1}]}>
+    <View style={contentStyle}>{children}</View>
   </Animated.View>;
 }
 
