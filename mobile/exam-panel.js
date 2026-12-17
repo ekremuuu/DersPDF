@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import { Alert, FlatList, Keyboard, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { ArrowRight, Check, ChevronDown, FileText, ChevronLeft, ChevronRight, ChevronUp, Clock3, Lock, Plus, Trash2, Trophy } from 'lucide-react-native';
-import { Button, EntryMotion, haptic, useTheme } from './ui';
+import { Button, CollapsibleReveal, EntryMotion, haptic, useTheme } from './ui';
 import {
   createExam, deleteExam, examSubjectStats, finishExam, getExam, listExams, nextExamName,
   examKeyPage, saveExamAnswers, saveExamKey, scoreExam, setExamKeyPage, startExam
@@ -403,13 +403,13 @@ export function ExamPanel({plus,onNeedPlus,onGoPage,onPickKeyPage,bookId='',book
       <Button title="Süreli" selected={timed} icon={Clock3} onPress={()=>setTimed(true)}/>
       <Button title="Süresiz" selected={!timed} onPress={()=>setTimed(false)}/>
     </View>
-    {timed&&<View style={ts.row}>
+    <CollapsibleReveal open={timed} contentStyle={ts.row}>
       <TextInput style={[ts.input,{width:90,textAlign:'center'}]} accessibilityLabel="Süre, dakika" keyboardType="number-pad" maxLength={3}
         value={minutes} onChangeText={v=>setMinutes(v.replace(/\D/g,''))}/>
       <Text style={ts.meta}>dakika</Text>
-    </View>}
-    <Text style={ts.field}>Alt kategori (ops.)</Text>
-    <TextInput style={ts.input} accessibilityLabel="Alt kategori" placeholder="örn. TYT, Problemler" placeholderTextColor={tc.muted}
+    </CollapsibleReveal>
+    <Text style={ts.field}>Konu / Etiket (ops.)</Text>
+    <TextInput style={ts.input} accessibilityLabel="Konu veya etiket" placeholder="örn. TYT, Problemler" placeholderTextColor={tc.muted}
       value={examTag} onChangeText={setExamTag} maxLength={24}/>
     {!!bookId&&!!onPickKeyPage&&<>
       <Text style={ts.field}>Cevap anahtarı sayfası (ops.)</Text>
@@ -457,7 +457,9 @@ export function ExamPanel({plus,onNeedPlus,onGoPage,onPickKeyPage,bookId='',book
         <Text style={[ts.meta,{fontWeight:'800',color:tc.plum}]}>{collapsed?'Aç':'Küçült'}</Text>
       </Pressable>
     </View>
-    {!collapsed&&<SubjectSheet rows={rows} values={answers} onPick={pick} embedded={embedded} subjects={subjects} active={subIdx} onActive={setSubIdx} maxListHeight={maxListHeight}/>}
+    <CollapsibleReveal open={!collapsed}>
+      <SubjectSheet rows={rows} values={answers} onPick={pick} embedded={embedded} subjects={subjects} active={subIdx} onActive={setSubIdx} maxListHeight={maxListHeight}/>
+    </CollapsibleReveal>
     <Button title="Sınavı bitir" icon={Check} primary onPress={()=>Alert.alert('Sınav bitsin mi?','Cevap anahtarı girişine geçeceksin.',[{text:'Devam et',style:'cancel'},{text:'Bitir',onPress:()=>{finishing.current=true;goKey(current);}}])}/>
   </Frame>;
 

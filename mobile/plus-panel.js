@@ -506,8 +506,10 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
         </View>
         <View style={[{gap:6,maxWidth:540},landscape?{flex:1}:{width:'100%'}]}>
           {!landscape&&sectionTabs}
-          {section==='free'&&freeCard?freeCard:paidCard}
-          {!!message&&<Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text>}
+          <EntryMotion onChangeOnly motionKey={section==='free'&&freeCard?'free':'paid'}>
+            {section==='free'&&freeCard?freeCard:paidCard}
+          </EntryMotion>
+          {!!message&&<EntryMotion from="top" motionKey={message}><Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text></EntryMotion>}
         </View>
       </View>:<View style={[ps.layout,sidePadding,{flex:1,paddingTop:4,paddingBottom:insets.bottom+14}]}>
         <View style={ps.stage}>
@@ -522,7 +524,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
             {wide&&<View style={ps.colCenter}>{center}</View>}
             {freeCard&&<View style={ps.colSide}>{freeCard}</View>}
           </View>
-          {!!message&&<Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text>}
+          {!!message&&<EntryMotion from="top" motionKey={message}><Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text></EntryMotion>}
           {__DEV__&&<Pressable accessibilityRole="button" onPress={plus.togglePreview} style={ps.devBtn}>
             <Text style={ps.ghostText}>{preview?'Plus önizlemesini kapat':'Plus’ı önizle'}</Text>
           </Pressable>}

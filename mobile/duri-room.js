@@ -72,7 +72,7 @@ export function DuriRoomPanel({plus,onNeedPlus}){
     <View style={ts.row}>
       {DURI_SLOTS.map(sl=><Button key={sl.id} title={sl.label} selected={slot===sl.id} onPress={()=>{haptic.pick();setSlot(sl.id);setNote('');}}/>)}
     </View>
-    {!!note&&<Text style={[ts.meta,{color:tc.rose,fontWeight:'800'}]}>{note}</Text>}
+    {!!note&&<EntryMotion from="top" motionKey={note}><Text style={[ts.meta,{color:tc.rose,fontWeight:'800'}]}>{note}</Text></EntryMotion>}
     <EntryMotion motionKey={slot} style={{gap:10}}>
       {items.map(item=>{
         const r=row(item.id),has=!!r,on=has&&!!r.equipped,locked=item.plus&&!plus;

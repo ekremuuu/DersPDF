@@ -1,6 +1,6 @@
 import React,{memo,useCallback,useEffect,useRef,useState} from 'react';
 import { FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Button, EntryMotion, LiquidGlass, c, s } from './ui';
+import { Button, CollapsibleReveal, EntryMotion, LiquidGlass, c, s } from './ui';
 import { FONT_FAMILIES, NOTE_COLORS, SHAPE_COLORS } from './preview-model';
 import { AlignCenter, AlignLeft, AlignRight, Bold, BookOpen, Check, FileText, Info, Italic, ListTree, Minus, Plus, Search, Trash2, Underline, X } from 'lucide-react-native';
 
@@ -135,7 +135,7 @@ function AnnotationEditor({title,input,onCancel,onDelete,onSave,disabled,childre
     supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']}
     hardwareAccelerated onRequestClose={onCancel} onShow={focusInput}>
     <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={st.modalBackdrop}>
-      <View style={st.modalCard} accessibilityViewIsModal>
+      <EntryMotion style={st.modalCard} accessibilityViewIsModal>
         <View style={st.modalHead}>
           <Text accessibilityRole="header" style={s.field}>{title}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Vazgeç" onPress={onCancel} style={st.modalClose}>
@@ -150,7 +150,7 @@ function AnnotationEditor({title,input,onCancel,onDelete,onSave,disabled,childre
           {onDelete&&<Button title="Sil" icon={Trash2} quiet onPress={onDelete}/>}
           <Button title="Kaydet" icon={Check} primary disabled={disabled} onPress={onSave}/>
         </View>
-      </View>
+      </EntryMotion>
     </KeyboardAvoidingView>
   </Modal>;
 }
@@ -188,7 +188,7 @@ export function TextBoxModal({draftItem,onSave,onCancel,onDelete}){
       textDecorationLine:underline?'underline':'none',fontFamily:fontFamily==='mono'?'monospace':fontFamily==='serif'?Platform.select({ios:'Georgia',default:'serif'}):undefined,
     }]} multiline disableFullscreenUI placeholder="PDF’ye yaz…" placeholderTextColor={c.muted} value={text} onChangeText={value=>update({text:value})}/>
     <Button title={format?'Biçimi gizle':'Metni biçimlendir'} quiet selected={format} onPress={()=>setFormat(value=>!value)}/>
-    {format&&<EntryMotion from="top" style={{gap:10}}>
+    <CollapsibleReveal open={format} contentStyle={{gap:10}}>
       <View style={s.row}>
         <FormatButton icon={Minus} label="Yazıyı küçült" onPress={()=>update({fontSize:Math.max(10,fontSize-2)})}/>
         <Text style={s.field}>{fontSize} pt</Text>
@@ -206,7 +206,7 @@ export function TextBoxModal({draftItem,onSave,onCancel,onDelete}){
       <AnnotationColors choices={SHAPE_COLORS.filter(choice=>choice.hex!=='transparent')} selected={color} onSelect={value=>update({color:value})}/>
       <Text style={s.meta}>Kutu zemini</Text>
       <AnnotationColors choices={TEXT_BACKGROUNDS} selected={bg} onSelect={value=>update({bg:value})}/>
-    </EntryMotion>}
+    </CollapsibleReveal>
   </AnnotationEditor>;
 }
 

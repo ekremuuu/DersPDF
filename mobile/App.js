@@ -44,7 +44,7 @@ import { DuriRoomPanel } from './duri-room';
 import { setOutfitPlus } from './duri-outfit';
 import { cancelNotification,clearExamCountdown,onNotificationOpen,scheduleExamCountdown,scheduleReview } from './notify';
 import {
-  AmbientCanvas,BookCoverVisual,CoverPhotoEditor,coverStyleWith,BrandLockup,NotebookTemplatePreview,Button,COVER_THEMES,CategoryChip,Cover,DURI_NAME,EntryMotion,HeroArt,Mark,MascotBubble,
+  AmbientCanvas,BookCoverVisual,CollapsibleReveal,CoverPhotoEditor,coverStyleWith,BrandLockup,NotebookTemplatePreview,Button,COVER_THEMES,CategoryChip,Cover,DURI_NAME,EntryMotion,HeroArt,Mark,MascotBubble,
   ProgressRing,ScrollLockContext,SplashPortal,SubjectPill,SurfaceWash,ThemeProvider,MotionProvider,useMotionEnabled,ThemeToggle,
   haptic,s,subjectMeta,themes,useTheme
 } from './ui';
@@ -429,16 +429,28 @@ function ShelfSortMenu({anchor,value,onSelect,onClose}){
   const {c:colors,s:styles}=useTheme();
   const {width,height}=useWindowDimensions();
   const insets=useSafeAreaInsets();
+  const motion=useMotionEnabled();
+  const opacity=useRef(new Animated.Value(1)).current;
+  const closing=useRef(false);
+  useEffect(()=>()=>opacity.stopAnimation(),[opacity]);
+  function finish(after){
+    if(closing.current)return;
+    if(!motion){after();return;}
+    closing.current=true;
+    Animated.timing(opacity,{toValue:0,duration:120,easing:Easing.inOut(Easing.quad),useNativeDriver:true,isInteraction:false})
+      .start(({finished})=>{if(finished)after();});
+  }
   const menuWidth=Math.min(242,width-insets.left-insets.right-24);
   const left=Math.max(insets.left+12,Math.min(anchor.right,width-insets.right-12)-menuWidth);
   const below=height-insets.bottom-anchor.bottom-20;
   const above=anchor.top-insets.top-20;
   const openUp=below<260&&above>below;
   const placement=openUp?{bottom:height-anchor.top+8}:{top:anchor.bottom+8};
-  return <Modal transparent statusBarTranslucent visible onRequestClose={onClose}
+  return <Modal transparent statusBarTranslucent visible onRequestClose={()=>finish(onClose)}
     supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']}>
+    <Animated.View style={[StyleSheet.absoluteFill,{opacity}]}>
     <Pressable style={[StyleSheet.absoluteFill,{backgroundColor:'rgba(15,8,30,.12)'}]}
-      accessibilityLabel="Sıralamayı kapat" onPress={onClose}/>
+      accessibilityLabel="Sıralamayı kapat" onPress={()=>finish(onClose)}/>
     <EntryMotion from={openUp?'bottom':'top'} style={[styles.card,placement,{
       position:'absolute',left,width:menuWidth,maxHeight:openUp?above:below,
       padding:6,borderRadius:19,borderBottomWidth:3,boxShadow:'0 8px 24px rgba(12,5,30,.26)'
@@ -447,7 +459,7 @@ function ShelfSortMenu({anchor,value,onSelect,onClose}){
         {LIBRARY_SORTS.map(([id,label,Icon])=>{
           const selected=value===id;
           return <Pressable key={id} accessibilityRole="button" accessibilityState={{selected}}
-            onPress={()=>onSelect(id)} style={({pressed})=>({
+            onPress={()=>finish(()=>onSelect(id))} style={({pressed})=>({
               flexDirection:'row',alignItems:'center',gap:12,minHeight:46,paddingHorizontal:12,
               paddingVertical:8,borderRadius:13,backgroundColor:pressed||selected?colors.lavender:'transparent'
             })}>
@@ -458,6 +470,7 @@ function ShelfSortMenu({anchor,value,onSelect,onClose}){
         })}
       </ScrollView>
     </EntryMotion>
+    </Animated.View>
   </Modal>;
 }
 
@@ -521,7 +534,7 @@ function CategoryEditor({names,kind,onAdd,onDelete,selected,onPick,lockedNames=[
   const {c:colors,s:styles,dark}=useTheme();
   const [name,setName]=useState('');
   const isTag=kind==='tag';
-  const fieldLabel=isTag?'Yeni alt kategori adı':'Yeni ders adı';
+  const fieldLabel=isTag?'Yeni konu / etiket adı':'Yeni ders adı';
   function add(){
     if(onAdd(name))setName('');
   }
@@ -531,9 +544,9 @@ function CategoryEditor({names,kind,onAdd,onDelete,selected,onPick,lockedNames=[
         {isTag?<Tag size={18} color={colors.plum}/>:<LibraryBig size={18} color={colors.plum}/>}
       </View>
       <View style={{flex:1,minWidth:0,gap:2}}>
-        <Text style={styles.field}>{isTag?'Alt kategoriler':'Dersler'}</Text>
+        <Text style={styles.field}>{isTag?'Konu / Etiketler':'Dersler'}</Text>
         <Text style={styles.meta}>{isTag
-          ?'Dersin içindeki ayrımlar: TYT, Problemler, Deneme gibi. Aynı alt kategoriyi birden çok derste kullanabilirsin.'
+          ?'Ders içindeki konu veya sınav ayrımıdır: TYT, Problemler, Deneme gibi. Aynı etiketi birden çok derste kullanabilirsin.'
           :'Her ders kitaplığında bir raf olur. Hedeflerin ve çalışma sürelerin derse göre toplanır.'}</Text>
       </View>
     </View>
@@ -552,7 +565,7 @@ function CategoryEditor({names,kind,onAdd,onDelete,selected,onPick,lockedNames=[
       const badge=<View style={{width:38,height:38,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:meta?.tint||colors.lavender}}>
         <Icon size={18} color={meta?.accent||colors.plum}/>
       </View>;
-      const sub=isTag?(locked?'Sınıfına göre sabit':value?'Senin eklediğin':'Alt kategorisiz kitaplar'):(fixed?'Hazır ders':'Senin eklediğin');
+      const sub=isTag?(locked?'Sınıfına göre sabit':value?'Senin eklediğin':'Etiketsiz kitaplar'):(fixed?'Hazır ders':'Senin eklediğin');
       return <View key={value} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:58,padding:8,borderRadius:16,borderWidth:1.5,borderBottomWidth:4,
         borderColor:onPick&&selected===value?colors.plumBright:colors.line,borderBottomColor:onPick&&selected===value?colors.plumEdge:colors.edge,
         backgroundColor:onPick&&selected===value?colors.lavender:colors.paper}}>
@@ -899,14 +912,14 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
   const mascotCopy=step===-2
     ?{title:`Selam, ben ${DURI_NAME}!`,msg:'PDF’lerin ve çalışma planın için birlikte bir çalışma köşesi kuracağız.',mood:'cheer',gesture:'wave'}
     :step===-1
-      ?{title:'Şu an ne için çalışıyorsun?',msg:'Sana uygun dersleri ve alt kategorileri önereyim. İstersen bu adımı atlayabilirsin.',mood:'curious'}
+      ?{title:'Şu an ne için çalışıyorsun?',msg:'Sana uygun dersleri ve konu etiketlerini önereyim. İstersen bu adımı atlayabilirsin.',mood:'curious'}
       :step===0
         ?{title:'Hangi dersleri çalışacaksın?',msg:'Birden fazla ders seçebilirsin.',mood:'curious'}
         :step===1
           ?{title:'Çalışma ortamın nasıl görünsün?',msg:'Temanı daha sonra ana ekrandan değiştirebilirsin.',mood:'cheer'}
           :step===2
             ?(askingAnother
-              ?{title:'Başka bir alt kategoriye de süre ayıralım mı?',msg:`${activeSubject} için bu hedef hazır.`,mood:'celebrate'}
+              ?{title:'Başka bir konuya da süre ayıralım mı?',msg:`${activeSubject} için bu hedef hazır.`,mood:'celebrate'}
               :{title:`${activeSubject} için günde kaç dakika ayıralım?`,msg:'İstersen haftanın günlerine ayrı süreler verebilirsin.',mood:'focus'})
             :{title:'Planın hazır!',msg:'İstersen ilk PDF kitabını şimdi ekleyebilirsin.',mood:'celebrate'};
 
@@ -943,7 +956,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
             selected={option===profile.focus} onPress={()=>chooseProfile(path,option)}/>)}</View>
         </>}
         {!!recommendations.length&&<>
-          <Text style={ts.field}>Önerilen alt kategoriler</Text>
+          <Text style={ts.field}>Önerilen konu / etiketler</Text>
           <Text style={ts.meta}>Seçtiklerin tüm derslerde kullanılabilir. Genel her zaman hazır.</Text>
           <View style={ts.row}>{recommendations.map(tag=>{
             const existing=findExistingTag(tag);
@@ -999,10 +1012,10 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
         })}
       </View>
       {!showAddSubj?<Button size="large" style={layout.wizardAction} title="Başka ders ekle" icon={Plus} onPress={()=>setShowAddSubj(true)}/>:
-      <View style={layout.inlineAdd}>
+      <EntryMotion from="top" style={layout.inlineAdd}>
         <TextInput style={[ts.input,layout.flex]} autoFocus placeholder="Ders adı yaz (ör. Geometri)" placeholderTextColor={tc.muted} value={newSubject} onChangeText={setNewSubject} maxLength={40} onSubmitEditing={addCustomSubject}/>
         <Button size="large" style={layout.wizardAction} title="Ekle" primary onPress={addCustomSubject}/>
-      </View>}
+      </EntryMotion>}
     </View>}
 
     {/* STEP 2: PER-SUBJECT SUBCATEGORY + DAILY MINUTES */}
@@ -1025,15 +1038,15 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
       </View>}
 
       <View style={[ts.card,{gap:4,padding:12}]}>
-        <Text style={ts.field}>Alt kategori ne işe yarar?</Text>
-        <Text style={ts.meta}>Dersin içindeki ayrımdır. Örneğin Matematik için “Problemler”, “Geometri” ya da “TYT”. Hedeflerini ve kitaplarını buna göre gruplarsın, hangi konuya ne kadar süre ayırdığını ayrı ayrı görürsün. Gerek duymuyorsan “Genel” bırakabilirsin.</Text>
+        <Text style={ts.field}>Konu / Etiket ne işe yarar?</Text>
+        <Text style={ts.meta}>Dersin içindeki konu veya sınav ayrımıdır. Örneğin Matematik altında “Problemler”, “Geometri” ya da “TYT” gibi. Kitaplarını ve hedeflerini buna göre ayırırsın; ayrıma gerek yoksa “Genel” bırakabilirsin.</Text>
       </View>
-      <Text style={layout.subLabel}>1. Alt kategori seç</Text>
+      <Text style={layout.subLabel}>1. Konu / Etiket seç</Text>
       {recommendations.some(tag=>setupTags.includes(tag))?<View style={ts.row}>
         {['',...recommendations.filter(tag=>setupTags.includes(tag))].map(tag=><CategoryChip key={tag} tag={tag}
           selected={draftTag===tag} onPress={()=>selectDraftTag(tag)}/>)}
         <Button title={draftTag&&!recommendations.includes(draftTag)?draftTag:'Diğer'} icon={ChevronDown} onPress={()=>setTagEditor('goal')}/>
-      </View>:<Button size="large" style={layout.wizardAction} title={draftTag===null?'Alt kategori seç':draftTag||'Genel'} icon={ChevronDown} onPress={()=>setTagEditor('goal')}/>}
+      </View>:<Button size="large" style={layout.wizardAction} title={draftTag===null?'Konu / Etiket seç':draftTag||'Genel'} icon={ChevronDown} onPress={()=>setTagEditor('goal')}/>}
 
       <Text style={layout.subLabel}>2. Günde kaç dakika çalışacaksın?</Text>
       <View style={layout.durationShowcase}>
@@ -1062,7 +1075,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
           <Text style={[ts.field,layout.flex]}>Detaylı belirle</Text>
           <ChevronDown size={16} color={tc.plum} style={dayDetailsOpen&&{transform:[{rotate:'180deg'}]}}/>
         </Pressable>
-        {dayDetailsOpen&&<EntryMotion style={layout.dayDetailsBody}>
+        <CollapsibleReveal open={dayDetailsOpen} contentStyle={layout.dayDetailsBody}>
           <View style={layout.dayDetailsRow}>
             {DAYS.map(({idx,short,name})=>{
               const selected=idx===selectedDayIdx;
@@ -1102,7 +1115,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
             </Pressable>
           </View>
           {needsStudyDay&&<Text style={ts.meta}>En az bir güne süre seç veya Hedefsiz’i seç.</Text>}
-        </EntryMotion>}
+        </CollapsibleReveal>
       </View>
     </View>}
 
@@ -1114,7 +1127,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
         </View>
         <View style={{flex:1}}>
           <Text style={layout.kicker}>{activeSubject} · Kayıtlı hedefler</Text>
-          <Text accessibilityRole="header" style={setupTitle}>Başka alt kategori ekleyelim mi?</Text>
+          <Text accessibilityRole="header" style={setupTitle}>Başka konu / etiket ekleyelim mi?</Text>
         </View>
       </View>
 
@@ -1125,13 +1138,13 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
             <Text style={ts.field}>{activeSubject} › {item.tag||'Genel'}</Text>
             <Text style={ts.meta}>{item.days?.some(day=>day!==item.minutes)?`Haftada ${formatMinutes(item.days.reduce((sum,day)=>sum+day,0))}`:`Günde ${formatMinutes(item.minutes)}`}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Bu alt kategoriyi kaldır" onPress={()=>removeSubjectPlanEntry(activeSubject,item.tag)} style={({pressed})=>[layout.trashBtn,pressed&&ts.pressed]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Bu konu etiketini kaldır" onPress={()=>removeSubjectPlanEntry(activeSubject,item.tag)} style={({pressed})=>[layout.trashBtn,pressed&&ts.pressed]}>
             <Trash2 size={16} color={tc.dangerInk}/>
           </Pressable>
         </View>)}
       </View>
 
-      <Button size="large" style={layout.wizardAction} title="+ Başka alt kategoriye de süre koy" icon={Plus} onPress={addAnotherSubcategory}/>
+      <Button size="large" style={layout.wizardAction} title="+ Başka konuya da süre koy" icon={Plus} onPress={addAnotherSubcategory}/>
     </View>}
 
     {/* STEP 3: SUMMARY + OPTIONAL FIRST PDF */}
@@ -1264,17 +1277,17 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
         </View>
       </View>
     </KeyboardAvoidingView>
-    {tagEditor&&<FloatingPanel title="Alt kategori seç" onClose={()=>{Keyboard.dismiss();setTagEditor(null);}}>
+    {tagEditor&&<FloatingPanel title="Konu / Etiket seç" onClose={()=>{Keyboard.dismiss();setTagEditor(null);}}>
       <CategoryEditor kind="tag" names={setupTags} lockedNames={recommendations} selected={tagEditor==='book'?bookTag:draftTag}
         onPick={value=>{Keyboard.dismiss();(tagEditor==='book'?setBookTag:selectDraftTag)(value);setTagEditor(null);}}
         onAdd={name=>{
           if(setupTags.some(tag=>tag.toLocaleLowerCase('tr')===name.trim().toLocaleLowerCase('tr'))){
-            Alert.alert('Bu alt kategori zaten listede.');return false;
+            Alert.alert('Bu konu / etiket zaten listede.');return false;
           }
           return onAddTag(name);
         }}
         onDelete={name=>{
-          if(recommendations.includes(name)){Alert.alert('Bu alt kategori seçtiğin sınıfa göre sabit.','Sınıfı değiştirirsen kendiliğinden kalkar. Dilediğin başka alt kategoriyi ekleyebilirsin.');return;}
+          if(recommendations.includes(name)){Alert.alert('Bu etiket seçtiğin sınıfa göre sabit.','Sınıfı değiştirirsen kendiliğinden kalkar. Dilediğin başka konu veya etiketi ekleyebilirsin.');return;}
           const remove=()=>{
             setPendingTags(tags=>tags.filter(tag=>tag!==name));
             if(draftTag===name)setDraftTag('');
@@ -1332,6 +1345,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const shelfLayouts=useRef(new Map());
   const [shelfPage,setShelfPage]=useState(0);
   const [searchOpen,setSearchOpen]=useState(false),[query,setQuery]=useState('');
+  const searchInputRef=useRef(null);
   const [policy,setPolicy]=useState(null);
   const [optTitle,setOptTitle]=useState('');
   const [optCoverPage,setOptCoverPage]=useState(1);
@@ -1396,7 +1410,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   function confirmCategoryDeletion(kind,name,afterDelete){
     const description=kind==='subject'
       ? 'Kitaplar + Alanı’na taşınacak ve bu dersin hedefleri kaldırılacak.'
-      : 'Bu ortak alt kategori tüm derslerden kaldırılacak. Kitaplar kendi derslerinde kalacak ve bu alt kategorinin hedefleri kaldırılacak.';
+      : 'Bu ortak konu etiketi tüm derslerden kaldırılacak. Kitaplar kendi derslerinde kalacak ve bu etikete bağlı hedefler kaldırılacak.';
     Alert.alert(name+' silinsin mi?',description+' Geçmiş çalışma süreleri korunacak.',[
       {text:'Vazgeç',style:'cancel'},
       {text:'Sil',style:'destructive',onPress:()=>{
@@ -2185,7 +2199,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
             onPress={()=>{setFilter(v);setTagFilter('');}}/>;
         })}
       </ScrollView>
-      <Pressable accessibilityRole="button" accessibilityLabel="Rafta ara" accessibilityState={{expanded:searchOpen}} style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} onPress={()=>{setSearchOpen(!searchOpen);if(searchOpen){setQuery('');Keyboard.dismiss();}}}><Search size={19} color={tc.plum}/></Pressable>
+      <Pressable accessibilityRole="button" accessibilityLabel="Rafta ara" accessibilityState={{expanded:searchOpen}} style={({pressed})=>[{minWidth:44,minHeight:44,borderRadius:14,alignItems:'center',justifyContent:'center',backgroundColor:searchOpen?tc.lavender:'transparent'},pressed&&ts.pressed]} onPress={()=>{haptic.pick();setSearchOpen(v=>!v);if(searchOpen){setQuery('');Keyboard.dismiss();}}}><Search size={19} color={tc.plum}/></Pressable>
       {!!libraryBooks.length&&<View style={{borderLeftWidth:1,borderColor:tc.edge,marginLeft:8,paddingLeft:6}}>
         <Pressable accessibilityRole="button" accessibilityLabel={`Sırala, ${librarySortLabel}`}
           ref={sortButton} accessibilityState={{expanded:!!sortAnchor}}
@@ -2198,24 +2212,30 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         </Pressable>
       </View>}
       </View>
-      {filter!=='Tümü'&&filter!=='+'&&shelfTags.length>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} style={layout.subfilters} contentContainerStyle={layout.filterRow}>
-        <CategoryChip tag="" title="Tüm alt kategoriler" selected={shelfTag===''} badge={bookCountsBySub[filter]?String(bookCountsBySub[filter]):undefined} onPress={()=>setTagFilter('')}/>
-        {shelfTags.map(v=>{
-          const tagBooks=tagBookCounts.get(v);
-          const tagGoal=data.goals.find(g=>g.subject===filter&&g.tag===v);
-          const tagGoalMin=tagGoal?targetForDay(tagGoal,data.todayDow):0;
-          const badgeStr=tagGoalMin>0?formatMinutes(tagGoalMin):(tagBooks>0?String(tagBooks):undefined);
-          return <CategoryChip key={v} tag={v} selected={shelfTag===v} badge={badgeStr} added={tagGoalMin>0} onPress={()=>setTagFilter(v)}/>;
-        })}
-      </ScrollView>}
+      <CollapsibleReveal open={filter!=='Tümü'&&filter!=='+'&&shelfTags.length>0}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={layout.subfilters} contentContainerStyle={layout.filterRow}>
+          <CategoryChip tag="" title="Tüm konular" selected={shelfTag===''} badge={bookCountsBySub[filter]?String(bookCountsBySub[filter]):undefined} onPress={()=>setTagFilter('')}/>
+          {shelfTags.map(v=>{
+            const tagBooks=tagBookCounts.get(v);
+            const tagGoal=data.goals.find(g=>g.subject===filter&&g.tag===v);
+            const tagGoalMin=tagGoal?targetForDay(tagGoal,data.todayDow):0;
+            const badgeStr=tagGoalMin>0?formatMinutes(tagGoalMin):(tagBooks>0?String(tagBooks):undefined);
+            return <CategoryChip key={v} tag={v} selected={shelfTag===v} badge={badgeStr} added={tagGoalMin>0} onPress={()=>setTagFilter(v)}/>;
+          })}
+        </ScrollView>
+      </CollapsibleReveal>
     </View>
 
-      {searchOpen&&<TextInput autoFocus accessibilityLabel="Rafta ara" placeholder="Bu rafta ad, ders veya alt kategori ara" placeholderTextColor={tc.muted} value={query} onChangeText={setQuery} style={ts.input} returnKeyType="search"/>}
-      {manualShelf&&shown.length>1&&<Text style={[ts.meta,{textAlign:'right'}]}>Kartı basılı tutup sürükle. Sayfalar arasında taşımak için okları kullan.</Text>}
+      <CollapsibleReveal open={searchOpen} onOpened={()=>searchInputRef.current?.focus()}>
+        <TextInput ref={searchInputRef} accessibilityLabel="Rafta ara" placeholder="Bu rafta ad, ders veya konu etiketi ara" placeholderTextColor={tc.muted} value={query} onChangeText={setQuery} style={ts.input} returnKeyType="search"/>
+      </CollapsibleReveal>
+      <CollapsibleReveal open={manualShelf&&shown.length>1}>
+        <Text style={[ts.meta,{textAlign:'right'}]}>Kartı basılı tutup sürükle. Sayfalar arasında taşımak için okları kullan.</Text>
+      </CollapsibleReveal>
 
 
     <EntryMotion motionKey={JSON.stringify([libraryKind,filter,shelfTag,librarySort,shelfPageNow])}>
-    {!shown.length&&!!query.trim()&&<View style={ts.card}><Text style={ts.field}>Bu rafta eşleşme bulunamadı.</Text><Button title="Aramayı temizle" quiet onPress={()=>setQuery('')}/></View>}
+    {!shown.length&&!!query.trim()&&<EntryMotion from="top" style={ts.card}><Text style={ts.field}>Bu rafta eşleşme bulunamadı.</Text><Button title="Aramayı temizle" quiet onPress={()=>setQuery('')}/></EntryMotion>}
     {!shown.length&&!query.trim()&&<View style={[ts.card,layout.empty]}>
       <SurfaceWash from={tc.lavender} to={tc.paper}/>
       <View style={{flexDirection:'row',alignItems:'flex-end',marginBottom:2}}>{[1,0,2].map((seed,i)=><View key={seed} style={{marginLeft:i?-9:0,transform:[{rotate:(i-1)*12+'deg'},{translateY:i===1?-5:0}]}}><Cover seed={seed}/></View>)}</View>
@@ -2549,7 +2569,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       {__DEV__&&<Button title="Açılış animasyonunu göster" quiet onPress={onPreviewSplash}/>}
     </View>
     <View style={ts.card}>
-      <Text style={ts.field}>Akıllı Sayaç ve Apple Pencil</Text>
+      <Text style={ts.field}>Akıllı Sayaç ve Kalem</Text>
       <View style={ts.between}>
         <Text style={[ts.bodyText,layout.flex]}>{DURI_NAME}’nin hareketsizlik kontrolü</Text>
         <Switch trackColor={{true:tc.plumBright}} value={cfg.idleCheckEnabled!==false} onValueChange={v=>{haptic.pick();saveSettings({idleCheckEnabled:v});refresh(dashboard());}}/>
@@ -2573,8 +2593,10 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         {['YKS','LGS','KPSS','Özel'].map(n=><Button key={n} title={n} hapticType="pick" selected={examPreset===n}
           onPress={()=>{setExamPreset(n);setExamName(n==='Özel'?'':n);}}/>)}
       </ScrollView>
-      {examPreset==='Özel'&&<TextInput style={ts.input} accessibilityLabel="Sınav adı" placeholder="Sınavın adı" placeholderTextColor={tc.muted}
-        value={examName} onChangeText={setExamName} maxLength={24}/>}
+      <CollapsibleReveal open={examPreset==='Özel'}>
+        <TextInput style={ts.input} accessibilityLabel="Sınav adı" placeholder="Sınavın adı" placeholderTextColor={tc.muted}
+          value={examName} onChangeText={setExamName} maxLength={24}/>
+      </CollapsibleReveal>
       <View style={ts.row}>
         <TextInput style={[ts.input,{width:64,textAlign:'center'}]} accessibilityLabel="Gün" keyboardType="number-pad" maxLength={2}
           placeholder="Gün" placeholderTextColor={tc.muted} value={examD} onChangeText={v=>setExamD(v.replace(/\D/g,''))}/>
@@ -2627,7 +2649,9 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
               onPress={()=>{Keyboard.dismiss();setCustomSubject(false);if(form==='goal'){if(subject!==v)loadGoal(v);}else{setSubject(v);if(v==='+')setTag('');}}}/>)}
             <Button title="Yeni ders" icon={Plus} hapticType="pick" selected={customSubject} onPress={()=>{setCustomSubject(true);if(form==='goal')loadGoal('');else{setSubject('');setTag('');}}}/>
           </View>
-          {customSubject&&<TextInput style={ts.input} accessibilityLabel="Yeni ders adı" placeholder="Yeni ders adı" placeholderTextColor={tc.muted} value={subject} onChangeText={setSubject} maxLength={60}/>}
+          <CollapsibleReveal open={customSubject}>
+            <TextInput style={ts.input} accessibilityLabel="Yeni ders adı" placeholder="Yeni ders adı" placeholderTextColor={tc.muted} value={subject} onChangeText={setSubject} maxLength={60}/>
+          </CollapsibleReveal>
         </View>
 
         {(subject.trim()!=='+'||form!=='goal')&&<EntryMotion onChangeOnly motionKey={subject.trim()==='+'} style={ts.card}>
@@ -2635,7 +2659,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
           <View style={ts.row}><Switch accessibilityLabel="Çalışma süresine dahil et" trackColor={{true:tc.plumBright}} value={counts} onValueChange={v=>{haptic.pick();setCounts(v);}}/><Text style={[ts.bodyText,layout.flex]}>Çalışma süresine ve + alanı hedefine dahil et</Text></View>:
           <>
             <View style={ts.between}>
-              <View style={ts.row}><LibraryBig size={18} color={tc.plum}/><Text style={ts.field}>Alt kategori</Text></View>
+              <View style={ts.row}><LibraryBig size={18} color={tc.plum}/><Text style={ts.field}>Konu / Etiket</Text></View>
               {form==='goal'&&<Button title="Yönet" icon={Settings2} quiet style={{minHeight:32,paddingVertical:4,paddingHorizontal:8}} onPress={()=>{Keyboard.dismiss();setGoalTagEditorOpen(true);}}/>}
             </View>
             <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
@@ -2645,16 +2669,16 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
                 return <CategoryChip key={v||'yok'} tag={v} title={v||'Genel'} selected={tag===v} added={gMin>0} badge={gMin>0?formatMinutes(gMin):undefined}
                   onPress={()=>{Keyboard.dismiss();setCustomTag(false);if(form==='goal'){if(tag!==v)loadGoal(subject,v);}else setTag(v);}}/>;
               })}
-              {form==='goal'&&<Button title="Yeni alt kategori" icon={Plus} hapticType="pick" selected={customTag}
+              {form==='goal'&&<Button title="Yeni konu / etiket" icon={Plus} hapticType="pick" selected={customTag}
                 onPress={()=>{setCustomTag(v=>!v);setNewTagName('');}}/>}
             </ScrollView>
-            {form==='goal'&&customTag&&<EntryMotion from="top" style={layout.inlineAdd}>
-              <TextInput style={[ts.input,layout.flex]} autoFocus accessibilityLabel="Yeni alt kategori adı"
-                placeholder="Alt kategori adı (ör. Problemler)" placeholderTextColor={tc.muted}
+            <CollapsibleReveal open={form==='goal'&&customTag} contentStyle={layout.inlineAdd}>
+              <TextInput style={[ts.input,layout.flex]} accessibilityLabel="Yeni konu veya etiket adı"
+                placeholder="Konu veya etiket adı (ör. Problemler, TYT)" placeholderTextColor={tc.muted}
                 value={newTagName} onChangeText={setNewTagName} maxLength={60}
                 returnKeyType="done" onSubmitEditing={()=>{if(newTagName.trim())addCustomGoalTag(newTagName);}}/>
               <Button title="Ekle" icon={Plus} primary disabled={!newTagName.trim()} onPress={()=>addCustomGoalTag(newTagName)}/>
-            </EntryMotion>}
+            </CollapsibleReveal>
           </>}
         </EntryMotion>}
 
@@ -2711,7 +2735,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
                 <Text style={[ts.field,layout.flex]}>Detaylı belirle (günlük / saat-dk)</Text>
                 <ChevronDown size={16} color={tc.plum} style={goalDetailOpen&&{transform:[{rotate:'180deg'}]}}/>
               </Pressable>
-              {goalDetailOpen&&<EntryMotion style={layout.dayDetailsBody}>
+              <CollapsibleReveal open={goalDetailOpen} contentStyle={layout.dayDetailsBody}>
                 <View style={layout.dayDetailsStepper}>
                   <Pressable accessibilityRole="button" accessibilityLabel={selDay.name+' süresini 1 dakika azalt'}
                     disabled={selDayMin===0}
@@ -2737,7 +2761,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
                   <View style={layout.timeBox}><Text style={ts.meta}>Saat</Text><TextInput style={ts.input} accessibilityLabel="Saat" keyboardType="number-pad" value={goalHours} onChangeText={v=>{setGoalHours(v);const tot=(parseInt(v||'0',10)||0)*60+(parseInt(goalMins||'0',10)||0);if(tot>0)setGoalDays(prev=>prev.map(x=>x>0?tot:0));}} maxLength={2}/></View>
                   <View style={layout.timeBox}><Text style={ts.meta}>Dakika</Text><TextInput style={ts.input} accessibilityLabel="Dakika" keyboardType="number-pad" value={goalMins} onChangeText={v=>{setGoalMins(v);const tot=(parseInt(goalHours||'0',10)||0)*60+(parseInt(v||'0',10)||0);if(tot>0)setGoalDays(prev=>prev.map(x=>x>0?tot:0));}} maxLength={2}/></View>
                 </View>
-              </EntryMotion>}
+              </CollapsibleReveal>
             </View>
 
             <View style={layout.reminderBox}>
@@ -2745,9 +2769,11 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
                 <View style={ts.row}>{goalRemOn?<Bell size={16} color={tc.plum}/>:<BellOff size={16} color={tc.muted}/>}<Text style={ts.field}>Hatırlatma (hedef tamamlanmadıysa)</Text></View>
                 <Switch trackColor={{true:tc.plumBright}} value={goalRemOn} onValueChange={v=>{haptic.pick();setGoalRemOn(v);}}/>
               </View>
-              {goalRemOn&&<EntryMotion from="top"><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
-                {REMINDER_TIMES.map(t=><Button key={t} title={t} hapticType="pick" selected={goalRemTime===t} onPress={()=>setGoalRemTime(t)}/>)}
-              </ScrollView></EntryMotion>}
+              <CollapsibleReveal open={goalRemOn}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={layout.filterRow}>
+                  {REMINDER_TIMES.map(t=><Button key={t} title={t} hapticType="pick" selected={goalRemTime===t} onPress={()=>setGoalRemTime(t)}/>)}
+                </ScrollView>
+              </CollapsibleReveal>
             </View>
           </View>;
         })()}
@@ -2818,7 +2844,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
           const editing=!photoSetup.step;
           const coverBook={name:photoSetup.target==='nb'?(nbName||'Defter'):photoSetup.book.name,subject:'+',cover_style:photoStyleOf(photoSetup),cover_uri:photoSetup.uri,page:1};
           const editorH=Math.max(260,Math.min(height-250,560));
-          return <View style={[layout.modalCard,{maxWidth:620}]}>
+          return <EntryMotion motionKey={editing?'edit':'title'} style={[layout.modalCard,{maxWidth:620}]}>
             <Text accessibilityRole="header" style={ts.title}>{editing?'Fotoğrafı ayarla':'Ad kapakta görünsün mü?'}</Text>
             {editing
               ?<>
@@ -2841,7 +2867,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
                   <Button title={photoSetup.target==='nb'?'Kapağı kullan':'Kapağı kaydet'} icon={Check} primary onPress={savePhotoSetup}/>
                 </View>
               </>}
-          </View>;
+          </EntryMotion>;
         })()}
       </View>
     </Modal>
@@ -2850,7 +2876,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       <KeyboardAvoidingView style={layout.modalBackdrop} behavior={Platform.OS==='ios'?'padding':undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={()=>setOptBook(null)} accessibilityElementsHidden/>
         <ScrollView style={{width:'100%'}} keyboardShouldPersistTaps="handled" contentContainerStyle={layout.modalScroll} showsVerticalScrollIndicator={false}>
-          {optBook&&<View style={layout.modalCard}>
+          {optBook&&<EntryMotion style={layout.modalCard}>
             <View style={ts.between}>
               <Text accessibilityRole="header" style={ts.title}>Kitap seçenekleri</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Kapat" onPress={()=>setOptBook(null)} style={({pressed})=>[layout.setupBtn,{width:38,height:38},pressed&&ts.pressed]}>
@@ -2954,7 +2980,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
                   ]);
                 }}/>
             </View>
-          </View>}
+          </EntryMotion>}
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
@@ -2964,7 +2990,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       <View style={layout.modalBackdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={()=>{if(!shareBusy)setShareBook(null);}} accessibilityElementsHidden/>
         <ScrollView style={{width:'100%'}} contentContainerStyle={layout.modalScroll} showsVerticalScrollIndicator={false}>
-          {shareBook&&<View style={layout.modalCard}>
+          {shareBook&&<EntryMotion style={layout.modalCard}>
             <View style={ts.between}>
               <Text accessibilityRole="header" style={ts.title}>Kitabı paylaş</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="Kapat" disabled={shareBusy} onPress={()=>setShareBook(null)} style={({pressed})=>[layout.setupBtn,{width:38,height:38},pressed&&ts.pressed]}>
@@ -2994,7 +3020,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
             {shareProgress&&<TransferProgress upload {...shareProgress}/>}
             {!!shareLink&&<EntryMotion style={layout.qrCard}>
               <View style={layout.qrBox}><QRCode value={shareLink} size={156} quietZone={10}/></View>
-              <Text style={[ts.meta,layout.center]}>Aynı Wi-Fi ağındaki arkadaşın Expo Go ile QR’ı okutup açabilir.</Text>
+              <Text style={[ts.meta,layout.center]}>Aynı Wi-Fi ağındaki arkadaşın QR kodu okutup açabilir.</Text>
             </EntryMotion>}
 
             <View style={ts.row}>
@@ -3006,7 +3032,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
               <Bluetooth size={15} color={tc.plum}/>
               <Text style={[ts.meta,{flex:1}]}>Bluetooth ile doğrudan eşleşme mobil yol haritasındadır.</Text>
             </View>
-          </View>}
+          </EntryMotion>}
         </ScrollView>
       </View>
     </Modal>
@@ -3020,10 +3046,10 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       }}/>}
     {categoriesOpen&&!form&&<FloatingPanel title="Kategorileri yönet" onClose={closeCategories}>
       {tourPanel==='categories'&&<DuriTourDetail step={tourStop} onNext={closeCategories}
-        message={categoryKind==='tag'?'Şu an Alt kategoriler sekmesindesin. Buraya eklediğin TYT gibi bir seçenek, kitap veya hedef eklerken farklı derslerde karşına çıkar.':undefined}/>}
+        message={categoryKind==='tag'?'Şu an Konu / Etiketler sekmesindesin. Buraya eklediğin TYT veya Problemler gibi etiketler, kitap veya hedef eklerken farklı derslerde karşına çıkar.':undefined}/>}
       <View style={ts.row}>
         <Button title="Dersler" selected={categoryKind==='subject'} onPress={()=>setCategoryKind('subject')}/>
-        <Button title="Alt kategoriler" selected={categoryKind==='tag'} onPress={()=>setCategoryKind('tag')}/>
+        <Button title="Konu / Etiketler" selected={categoryKind==='tag'} onPress={()=>setCategoryKind('tag')}/>
       </View>
       <CategoryEditor key={categoryKind} kind={categoryKind} names={categoryKind==='subject'?subjects.filter(name=>name!=='+'):tags}
         onAdd={name=>addCategory(categoryKind,name)} onDelete={name=>{Keyboard.dismiss();confirmCategoryDeletion(categoryKind,name);}}/>
@@ -3150,7 +3176,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       <Button quiet title={policy==='terms'?'Gizlilik ve KVKK':'Kullanım şartları'} onPress={()=>setPolicy(policy==='terms'?'privacy':'terms')}/>
       {policies[policy].sections.map(([title,body])=><View key={title} style={{gap:4,marginVertical:6}}><Text style={ts.field}>{title}</Text><Text selectable style={ts.bodyText}>{body}</Text></View>)}
     </FloatingPanel>}
-    {goalTagEditorOpen&&form==='goal'&&<FloatingPanel title="Alt kategori seç ve yönet" onClose={()=>{Keyboard.dismiss();setGoalTagEditorOpen(false);}}>
+    {goalTagEditorOpen&&form==='goal'&&<FloatingPanel title="Konu / Etiket seç ve yönet" onClose={()=>{Keyboard.dismiss();setGoalTagEditorOpen(false);}}>
       <CategoryEditor kind="tag" names={tags} selected={tag}
         onPick={value=>{Keyboard.dismiss();if(tag!==value)loadGoal(subject,value);setCustomTag(false);setGoalTagEditorOpen(false);}}
         onAdd={name=>addCustomGoalTag(name)}

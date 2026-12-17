@@ -7,14 +7,14 @@ import { Button, EntryMotion, Mascot, useTheme } from './ui';
 export const DURI_TOUR_VERSION=5;
 export const DURI_TOUR=[
   {id:'pdf',title:'PDF ekle',text:'Çalışmaya başlamak için bir PDF yeter. Bu düğmeyle telefonundaki dosyayı kitaplığa alırsın.',
-    action:'Dosya seçiciyi aç',panel:'book',detail:'Dersi ve varsa alt kategoriyi buradan seç. Dersinden emin değilsen + Alanı’nı kullanabilirsin. Kaydedersen PDF kitaplığında görünür.'},
+    action:'Dosya seçiciyi aç',panel:'book',detail:'Dersi ve varsa konu etiketini buradan seç. Dersinden emin değilsen + Alanı’nı kullanabilirsin. Kaydedersen PDF kitaplığında görünür.'},
   {id:'notebooks',title:'Kitaplarım ve defterlerim',text:'Bu sekmeyle kitaplarını ve defterlerini ayırıyorsun. Defterlerim’e geçip “Defter oluştur” ile çizgili, kareli ya da noktalı bir defter açabilirsin. Defterler PDF olarak kaydolur, istediğin zaman not alabilirsin.'},
   {id:'exams',title:'Deneme sonuçların',text:'Denemeyi PDF’inin içinden başlatırsın: okuyucuda Araçlar’dan “Denemeye bağla” de, sağdaki optik formda işaretle. Bitirdiğin denemelerin netleri burada toplanır.'},
   {id:'room',title:'Duri’nin odası',text:'Çalıştıkça puan kazanırsın. Puanlarla Duri’ye şapka, gözlük, atkı, bandana ya da madalya alıp giydirebilirsin. Ana ekranda Duri’ye dokunursan seni şaşırtabilir.'},
   {id:'recap',title:'Çalışma özetin',text:'Haftalık, aylık ve yıllık özetini burada görürsün. Hangi ders ne kadar sürdü, hangi saatte verimlisin, geçen döneme göre nasılsın?'},
   {id:'performance',title:'Bugünkü performans',text:'Büyük sayı bugün çalıştığın süre. Alttaki satır bu haftanı ve geçen haftayla farkını gösteriyor.'},
-  {id:'categories',title:'Kategorileri yönet',text:'Kitap raflarını bu düğmeden düzenliyorsun. Dersler ve alt kategoriler burada.',
-    action:'Kategorileri aç',panel:'categories',detail:'Dersler kitap raflarını oluşturur. Alt kategoriler derslerin içindeki ayrımlardır. Örneğin TYT’yi hem Matematik’te hem Türkçe’de kullanabilirsin.'},
+  {id:'categories',title:'Kategorileri yönet',text:'Kitap raflarını bu düğmeden düzenliyorsun. Dersler ve konu etiketleri burada.',
+    action:'Kategorileri aç',panel:'categories',detail:'Dersler kitap raflarını oluşturur. Konu / Etiketler ise ders içindeki ayrımlardır; örneğin TYT veya Problemler etiketini birden çok derste kullanabilirsin.'},
   {id:'program',title:'Programım',text:'Takvim simgesi kurulum sihirbazını tekrar açar. Çalışacağın dersleri veya günlük planını topluca düzenlemek istediğinde buraya gel.'},
   {id:'settings',title:'Koçluk ayarları ve tema',text:'Yandaki ayar düğmesinden Duri’nin boşta kalma kontrolünü, kalem kısayolunu ve görünümü yönetiyorsun. Son durağımıza uğrayalım.',
     action:'Ayarları aç',panel:'settings',detail:'Görünüm bölümü temaları açar. Akıllı Sayaç bölümünden mola kontrolünü ayarlarsın. Bu turu da Duri ile uygulama turu düğmesinden tekrar başlatabilirsin.'},

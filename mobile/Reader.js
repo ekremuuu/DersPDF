@@ -17,7 +17,7 @@ import {
   logDuriEvent, addReviewTopic, activeReviewCount, listReviews, runningExamForBook
 } from './store';
 import { scheduleReview } from './notify';
-import { Button, Cover, EntryMotion, LiquidGlass, SurfaceWash, c, haptic, s, useTheme } from './ui';
+import { Button, CollapsibleReveal, Cover, EntryMotion, LiquidGlass, SurfaceWash, c, haptic, s, useMotionEnabled, useTheme } from './ui';
 import { DragSlider, DuriLoading, DuriSpeech, InkPreviewCard, VisualColorPicker } from './reader-widgets';
 import { duriLine, nextDuriVariant, rollEasterEgg } from './duri-dialogue';
 import {
@@ -247,14 +247,25 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   const [runningExam,setRunningExam]=useState(()=>runningExamForBook(book.id));
   // Panel bir kez açılınca hep bağlı kalır (gizlenir): böylece kaydırma konumu ve adım korunur.
   const [examMounted,setExamMounted]=useState(false);
+  const motion=useMotionEnabled();
   const [scratchOpen,setScratchOpen]=useState(false);
   const [scratchMounted,setScratchMounted]=useState(false);
   const [scratchSize,setScratchSize]=useState({w:330,h:270});
   const scratchPos=useRef(null);
   const scratchAnim=useRef(new Animated.Value(0)).current;
   useEffect(()=>{
-    Animated.spring(scratchAnim,{toValue:scratchOpen?1:0,damping:22,stiffness:260,mass:0.8,useNativeDriver:true}).start();
-  },[scratchOpen]);
+    if(!motion){
+      scratchAnim.setValue(scratchOpen?1:0);
+      if(!scratchOpen)setScratchMounted(false);
+      return;
+    }
+    if(scratchOpen){
+      Animated.spring(scratchAnim,{toValue:1,damping:22,stiffness:260,mass:0.8,useNativeDriver:true}).start();
+    }else if(scratchMounted){
+      Animated.timing(scratchAnim,{toValue:0,duration:150,easing:Easing.inOut(Easing.quad),useNativeDriver:true})
+        .start(({finished})=>{if(finished)setScratchMounted(false);});
+    }
+  },[scratchOpen,scratchMounted,motion,scratchAnim]);
   function toggleScratch(){setScratchMounted(true);setScratchOpen(v=>!v);}
   const [examMode,setExamMode]=useState('side'); // 'dock': dar yan optik, 'side': geniş yan panel (oluştur/liste/sonuç), 'sheet': alt panel
   const examAnim=useRef(new Animated.Value(0)).current;
@@ -1026,7 +1037,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
     }
   }
 
-  // Apple Pencil ekrana değince Duri araç çubuğunu açmayı teklif eder; "Hayır" bu okuma oturumunda tekrar sormaz.
+  // Dijital kalem ekrana değince Duri araç çubuğunu açmayı teklif eder; "Hayır" bu okuma oturumunda tekrar sormaz.
   const [pencilPrompt,setPencilPrompt]=useState(false);
   const pencilAsk=useRef({asked:false,busy:false});
   function askPencilTools(force=false){
@@ -1309,7 +1320,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
     setAutoBanner(false);
     setDuriReturnLine('');
   }
-  const duriLineText=duriEvent==='pencil'?"Apple Pencil'ı algıladım. Kalem araç çubuğunu açayım mı?":duriEvent==='check'?duriCheckLine:duriEvent==='paused'?duriPause?.line:duriEvent==='auto'?duriAutoLine:duriEvent==='return'?duriReturnLine:null;
+  const duriLineText=duriEvent==='pencil'?"Dijital kalemi algıladım. Kalem araç çubuğunu açayım mı?":duriEvent==='check'?duriCheckLine:duriEvent==='paused'?duriPause?.line:duriEvent==='auto'?duriAutoLine:duriEvent==='return'?duriReturnLine:null;
 
   return <View style={r.screen}>
     <StatusBar hidden/>
@@ -1687,9 +1698,9 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
             style={r.timerDetailsButton}>
             <Bell size={15} color={c.apricot}/><Text style={[r.shapeLbl,{flex:1}]}>Süre alarmı</Text>
             {alarmMinutes>0&&<Text style={r.popMeta}>{alarmMinutes} dk</Text>}
-            <ChevronDown size={13} color="#D8C7E6"/>
+            <ChevronDown size={13} color="#D8C7E6" style={timerDetails&&{transform:[{rotate:'180deg'}]}}/>
           </Pressable>
-          {timerDetails&&<EntryMotion from="top" style={{gap:8}}>
+          <CollapsibleReveal open={timerDetails} contentStyle={{gap:8}}>
             <View style={r.gridWrap}>
               {[5,15,25,45].map(minutes=><Pressable key={minutes} accessibilityRole="button" accessibilityState={{selected:nextAlarmMinutes===minutes}}
                 onPress={()=>setAlarmDraft(String(minutes))} style={[r.segBtn,nextAlarmMinutes===minutes&&r.segBtnActive]}>
@@ -1714,7 +1725,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
             {alarmMinutes>0&&<Pressable accessibilityRole="button" onPress={()=>changeStudyAlarm(0)} style={r.shapeTile}>
               <Text style={r.shapeLbl}>Alarmı kapat</Text>
             </Pressable>}
-          </EntryMotion>}
+          </CollapsibleReveal>
           <View style={r.popRow}>
             <Text style={[r.popLabel,{flex:1}]}>Cihaz saatini göster</Text>
             <Switch accessibilityLabel="Cihaz saatini göster" value={showDeviceClock}
@@ -2045,22 +2056,25 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
       getTarget={name=>tourRefs[name]} onBack={()=>stepTour(-1)} onNext={()=>stepTour(1)} onClose={finishTour}/>}
 
     {/* KARALAMA ALANI (Plus) */}
-    {plusActive&&scratchOpen&&page>0&&!sharing&&(()=>{
+    {plusActive&&scratchMounted&&page>0&&!sharing&&(()=>{
       // Karalama kâğıdı artık altta sabit değil: tutamacından istediğin yere sürüklenir, köşeden büyütülüp küçültülebilir.
       const sw=Math.min(scratchSize.w,width-24),sh=Math.min(scratchSize.h,height*0.8);
       return <DraggableOverlay preferredPosition={scratchPos} width={sw} bounds={panelBounds} zIndex={44}
         onPositionChange={p=>{scratchPos.current=p;}}
         defaultPoint={{x:panelBounds.right-sw,y:Math.max(panelBounds.top,panelBounds.bottom-sh-70)}}>
-        {handlers=><View style={[r.scratchCard,{height:sh,backgroundColor:rc.paper,borderColor:rc.edge}]}>
+        {handlers=><Animated.View pointerEvents={scratchOpen?'auto':'none'} style={[r.scratchCard,{height:sh,backgroundColor:rc.paper,borderColor:rc.edge,opacity:scratchAnim,
+          transform:[{translateY:scratchAnim.interpolate({inputRange:[0,1],outputRange:[16,0]})},{scale:scratchAnim.interpolate({inputRange:[0,1],outputRange:[0.95,1]})}]}]}>
           <Scratchpad bookId={book.id} page={page} cardSize={{w:sw,h:sh}} dragHandlers={handlers}
             onResize={setScratchSize} onClose={()=>setScratchOpen(false)}/>
-        </View>}
+        </Animated.View>}
       </DraggableOverlay>;
     })()}
 
     {/* DENEME: PDF'e bağlı optik form */}
-    {runningExam&&!isNotebook&&!examOpen&&!keyPick&&!sharing&&<ExamChip exam={runningExam} onPress={openExam} color="#FFFFFF" textStyle={r.examChipText}
-      style={[r.examChip,{top:insets.top+64,right:insets.right+12,backgroundColor:rc.plumBright,borderBottomColor:rc.plumEdge}]}/>}
+    {runningExam&&!isNotebook&&!examOpen&&!keyPick&&!sharing&&<EntryMotion from="top" style={{position:'absolute',zIndex:40,top:insets.top+64,right:insets.right+12}}>
+      <ExamChip exam={runningExam} onPress={openExam} color="#FFFFFF" textStyle={r.examChipText}
+        style={[r.examChip,{position:'relative',top:0,right:0,backgroundColor:rc.plumBright,borderBottomColor:rc.plumEdge}]}/>
+    </EntryMotion>}
     {examMounted&&(()=>{
       const dock=examMode==='dock'||examMode==='side';
       const wideSide=examMode==='side';
@@ -2103,7 +2117,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
             <View style={s.row}>{[true,false].map(v=><Button key={String(v)} selected={marked===v} icon={v?PenLine:FileIcon} title={v?'Çizimlerimle':'Temiz Kopya'} disabled={busy} onPress={()=>{setMarked(v);setLink('');}}/>)}</View>
           </View>
           {shareProgress&&<TransferProgress upload {...shareProgress}/>}
-          {!!link&&<EntryMotion style={r.qrCard}><View style={r.qrCode}><QRCode value={link} size={160} quietZone={12}/></View><Text style={[s.meta,r.center]}>Aynı Wi-Fi ağındaki arkadaşın Expo Go ile açabilir.</Text></EntryMotion>}
+          {!!link&&<EntryMotion style={r.qrCard}><View style={r.qrCode}><QRCode value={link} size={160} quietZone={12}/></View><Text style={[s.meta,r.center]}>Aynı Wi-Fi ağındaki arkadaşın QR kodu okutup açabilir.</Text></EntryMotion>}
           <View style={r.shareActions}>
             <Button title={busy?'Hazırlanıyor…':'QR ile paylaş'} icon={QrCode} primary disabled={busy||!page} onPress={()=>share(true)}/>
             <Button title={busy?'Hazırlanıyor…':'PDF olarak gönder'} icon={Share2} disabled={busy||!page} onPress={()=>share(false)}/>

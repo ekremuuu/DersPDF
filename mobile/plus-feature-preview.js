@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, X } from 'lucide-react-native';
 import { PlusModal } from './plus-modal';
 import { PlusThemeExample } from './plus-theme-example';
+import { EntryMotion } from './ui';
 
 const STUCK_VIDEO=require('../assets/plus/takildigim-sorular.mp4');
 const EXAMPLES={
@@ -104,7 +105,7 @@ function ExampleDemo(){
         <Text style={styles.actionText}>{label}</Text>
       </Pressable>)}
     </View>
-    <View style={[styles.examplePaper,{backgroundColor:paper,borderColor:accent}]}>
+    <EntryMotion onChangeOnly motionKey={step} style={[styles.examplePaper,{backgroundColor:paper,borderColor:accent}]}>
       <View style={styles.exampleHeader}>
         <BookOpen size={16} color={accent}/>
         <Text style={[styles.exampleLabel,{color:accent}]}>Takıldığım Sorular</Text>
@@ -118,7 +119,7 @@ function ExampleDemo(){
           <Pressable accessibilityRole="button" accessibilityLabel="Sonraki soru" disabled={step===1} onPress={()=>setStep(1)}
             style={[styles.pagerButton,step===1&&styles.disabled]}><ChevronRight size={20} color={accent}/></Pressable>
         </View>
-    </View>
+    </EntryMotion>
   </View>;
 }
 
