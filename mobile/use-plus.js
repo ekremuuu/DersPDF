@@ -3,9 +3,10 @@ import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { storePlusStatus } from './store-entitlement.cjs';
 import { adsAvailable, playRewardedAd, purchaseAvailable, purchaseStore } from './plus-services';
-import { videoReward } from './video-reward.cjs';
+import { completeVideo, readVideoReward, videoReward } from './video-reward.cjs';
 
-const REWARD_CACHE='derspdf.plus.videoUntil.v1';
+const LEGACY_REWARD_CACHE='derspdf.plus.videoUntil.v1';
+const REWARD_CACHE='derspdf.plus.videoReward.v2';
 const messageOf=error=>error?.message||'İşlem tamamlanamadı. Biraz sonra tekrar dene.';
 
 const PACKAGE_ORDER=['MONTHLY','ANNUAL'];
@@ -15,8 +16,7 @@ function sortPackages(list){
 
 export function usePlus(){
   const [storePlus,setStorePlus]=useState(false);
-  // Ödül Plus'ının bitiş zamanı (epoch ms). 0: ödül Plus'ı yok.
-  const [rewardUntil,setRewardUntil]=useState(0);
+  const [reward,setReward]=useState({until:0,progress:0});
   const [now,setNow]=useState(Date.now);
   const [rewardReady,setRewardReady]=useState(false);
   const [preview,setPreview]=useState(false);
@@ -45,14 +45,14 @@ export function usePlus(){
       if(info.status==='fulfilled')updatePurchase(info.value);
       if(offers.status==='fulfilled')setPackages(sortPackages(offers.value.current?.availablePackages||[]));
     }).catch(()=>{});
-    if(adsAvailable)SecureStore.getItemAsync(REWARD_CACHE).then(cached=>{
+    if(adsAvailable)(async()=>{
+      const cached=await SecureStore.getItemAsync(REWARD_CACHE);
+      const legacy=cached===null?await SecureStore.getItemAsync(LEGACY_REWARD_CACHE):null;
       if(!active)return;
-      const until=Number(cached);
-      const time=Date.now();
-      setNow(time);
-      if(Number.isSafeInteger(until)&&until>time)setRewardUntil(until);
+      setReward(readVideoReward(cached,legacy));
+      setNow(Date.now());
       setRewardReady(true);
-    }).catch(()=>{if(active)setMessage('Video ödülü için cihaz depolamasına erişilemedi.');});
+    })().catch(()=>{if(active)setMessage('Video ödülü için cihaz depolamasına erişilemedi.');});
     const app=AppState.addEventListener('change',state=>{
       if(state!=='active')return;
       storeRef.current?.getCustomerInfo().then(info=>{if(active)updatePurchase(info);}).catch(()=>{});
@@ -65,7 +65,7 @@ export function usePlus(){
     };
   },[updatePurchase]);
 
-  const {remaining,wait}=videoReward(rewardUntil,now);
+  const {remaining,wait}=videoReward(reward.until,now);
   useEffect(()=>{
     if(!remaining)return;
     const timer=setTimeout(()=>setNow(Date.now()),Math.min(60000,remaining,wait||Infinity));
@@ -91,7 +91,7 @@ export function usePlus(){
 
   const rewardActive=remaining>0;
   return {
-    active:storePlus||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardWait:wait,
+    active:storePlus||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardWait:wait,rewardProgress:reward.progress,
     preview,packages,busy,message,
     purchaseAvailable,adsAvailable,rewardReady,
     togglePreview:()=>{if(__DEV__)setPreview(value=>!value);},
@@ -110,18 +110,18 @@ export function usePlus(){
     }),
     watchAd:()=>run('video',async()=>{
       if(storePlus||!rewardReady)return;
-      if(videoReward(rewardUntil,Date.now()).wait)throw Error('Bir video daha izlemek için kalan Plus sürenin 48 saate düşmesini bekle.');
+      if(videoReward(reward.until,Date.now()).wait)throw Error('Bir video daha izlemek için kalan Plus sürenin 48 saate düşmesini bekle.');
       const earned=await playRewardedAd(async()=>{
-        const time=Date.now();
-        const {nextUntil}=videoReward(rewardUntil,time);
-        if(!nextUntil)throw Error('Cihaz saatini kontrol et. Video ödülü eklenemedi.');
-        await SecureStore.setItemAsync(REWARD_CACHE,String(nextUntil)).catch(()=>{
+        const next=completeVideo(reward,Date.now());
+        if(!next)throw Error('Cihaz saatini kontrol et. Video ödülü eklenemedi.');
+        await SecureStore.setItemAsync(REWARD_CACHE,JSON.stringify(next)).catch(()=>{
           throw Error('Video ödülü cihaza kaydedilemedi. Daha sonra tekrar dene.');
         });
-        setRewardUntil(nextUntil);
+        setReward(next);
         setNow(Date.now());
       });
-      setMessage(earned?'Bu cihazdaki Plus sürene 24 saat eklendi.':'Video tamamlanmadı. Kalan Plus süren değişmedi.');
+      setMessage(!earned?'Video tamamlanmadı. İlerlemen değişmedi.':reward.progress===1?
+        'Bu cihazdaki Plus sürene 24 saat eklendi.':'İlk video tamamlandı. Bir video daha izleyince 24 saat Plus kazanırsın.');
     }),
   };
 }

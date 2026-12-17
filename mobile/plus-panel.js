@@ -8,7 +8,6 @@ import { VisualColorPicker } from './reader-widgets';
 import { PlusDuriStage } from './plus-duri-stage';
 import { PlusFeaturePreview } from './plus-feature-preview';
 import { PLUS_FEATURES } from './plus-features';
-import { MAX_REWARD_MS } from './video-reward.cjs';
 
 const installUrl=process.env.EXPO_PUBLIC_DERSPDF_INSTALL_URL;
 const canShareApp=installUrl?.startsWith('https://');
@@ -340,7 +339,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
     Math.min(1.18,usableWidth/1080,usableHeight/700);
   const ps=useMemo(()=>makeStyles(u,wide,compact),[u,wide,compact]);
   const ctx=useMemo(()=>({ps,u}),[ps,u]);
-  const {busy,message,packages,storePlus,rewardRemaining,rewardWait,preview}=plus;
+  const {busy,message,packages,storePlus,rewardRemaining,rewardWait,rewardProgress,preview}=plus;
   const [duriVisit,setDuriVisit]=useState(null);
   const [openingFeature,setOpeningFeature]=useState(null);
   const [feature,setFeature]=useState(null);
@@ -388,7 +387,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
   }
   const buyDisabled=!!busy||!primaryPackage;
   const videoStatus=busy==='video'?'Video bekleniyor…':!plus.adsAvailable?'Bu sürümde video kullanılamıyor':
-    rewardWait?`${duration(rewardWait)} sonra tekrar izle`:!plus.rewardReady?'Hazırlanıyor…':'1 video = 24 saat Plus';
+    rewardWait?`${duration(rewardWait)} sonra tekrar izle`:!plus.rewardReady?'Hazırlanıyor…':`${rewardProgress}/2 video tamamlandı`;
   const titleSize=Math.round((wide?51:35)*u);
   const sidePadding={
     paddingLeft:insets.left+Math.round(18*u),
@@ -435,8 +434,8 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>Davet ve video ödülleri</Text>
       <View style={ps.taskList}>
         <RewardCard tone={INVITE_TONE} badge="Yakında" Icon={Users} title="Arkadaşını davet et" meta="Davetler henüz açık değil" disabled/>
-        <RewardCard tone={AD_TONE} badge="+24 saat Plus" Icon={Play} title="Ödüllü video izle" meta={videoStatus}
-          progress={Math.min(100,100*rewardRemaining/MAX_REWARD_MS)} progressLabel={rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)}`:undefined}
+        <RewardCard tone={AD_TONE} badge="2 video · +24 saat" Icon={Play} title="Ödüllü video izle" meta={videoStatus}
+          progress={rewardProgress*50} progressLabel={`${rewardProgress}/2 video tamamlandı`}
           disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={plus.watchAd}/>
       </View>
     </View>
