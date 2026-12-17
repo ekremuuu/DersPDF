@@ -184,6 +184,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   const pendingTools=useRef(null);
   const pillTimer=useRef(null), autoTimer=useRef(null), savedTimer=useRef(null), modeToastTimer=useRef(null);
   const prevDrawToolRef=useRef('pen');
+  const prevToolBeforeTextRef=useRef('select');
 
   const [webKey,setWebKey]=useState(0),[source,setSource]=useState(null),[page,setPage]=useState(0),[total,setTotal]=useState(0);
   const [pagePainted,setPagePainted]=useState(false);
@@ -938,7 +939,8 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   },[running]);
 
   function selectTool(nextTool,nextFinger=fingerDraw){
-    if(nextTool&&nextTool!=='pan'&&nextTool!=='select'&&nextTool!=='lasso')prevDrawToolRef.current=nextTool;
+    if(nextTool==='textbox'&&activeTool!=='textbox')prevToolBeforeTextRef.current=activeTool||'select';
+    if(nextTool&&nextTool!=='pan'&&nextTool!=='select'&&nextTool!=='lasso'&&nextTool!=='textbox')prevDrawToolRef.current=nextTool;
     setActiveTool(nextTool);
     setOpenDropdown(null);
     setTextSel(null);
@@ -2041,7 +2043,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
       draftItem={editingText.item}
       onCancel={()=>setEditingText(null)}
       onDelete={editingText.isNew?undefined:()=>{command({type:'deleteItem',page:editingText.page,id:editingText.item.id});setEditingText(null);}}
-      onSave={item=>{command({type:'upsertItem',page:editingText.page,item});setEditingText(null);selectTool('select');}}
+      onSave={item=>{command({type:'upsertItem',page:editingText.page,item});const restore=editingText.isNew?(prevToolBeforeTextRef.current||'select'):'select';setEditingText(null);selectTool(restore);}}
     />}
 
     {editingNote&&<NoteModal

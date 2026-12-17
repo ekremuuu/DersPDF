@@ -106,7 +106,7 @@ try{
   let undoStack=[],redoStack=[],draft=null,selection=null,clipboardItem=null,clipboardGroup=null;
   // Lasso ile seçilen çizim/yazı grubu: {page, ids}. Tek öğe seçimi (selection) ile birlikte değil.
   let groupSel=null;
-  let tool='select',fingerDraw=false;
+  let tool='select',prevToolBeforeText='select',fingerDraw=false;
   // Yerinde metin kutusu düzenleme (Önizleme gibi): aktif olan kutu ve onu yazan metin alanı.
   let inlineText=null;
   let props={
@@ -1159,7 +1159,7 @@ try{
     try{ta.setSelectionRange(ta.value.length,ta.value.length);}catch{}
   }
 
-  function finishInlineText(){
+  function finishInlineText(restorePrevTool=true){
     const cur=inlineText;
     if(!cur)return;
     inlineText=null;
@@ -1178,9 +1178,21 @@ try{
       const fitted=fitTextBox(slot,{...item,text});
       const next=exists?prev.map(x=>x.id===item.id?fitted:x):[...prev,fitted];
       pushEdit(slot.num,prev,next,true);
-      selection={page:slot.num,id:fitted.id};paintSlot(slot);send('selection',{page:slot.num,item:fitted});
+      if(restorePrevTool&&isNew){
+        const nextTool=prevToolBeforeText&&prevToolBeforeText!=='textbox'?prevToolBeforeText:'select';
+        if(nextTool==='select'){selection={page:slot.num,id:fitted.id};send('selection',{page:slot.num,item:fitted});}
+        else if(selection){selection=null;send('selection',{page:0,item:null});}
+        paintSlot(slot);
+      }else{
+        selection={page:slot.num,id:fitted.id};paintSlot(slot);send('selection',{page:slot.num,item:fitted});
+      }
     }
-    if(isNew){tool='select';updateBodyModes();send('toolChanged',{tool});}
+    if(restorePrevTool&&isNew){
+      tool=prevToolBeforeText&&prevToolBeforeText!=='textbox'?prevToolBeforeText:'select';
+      updateInputModes();
+      if(isTextTool(tool))ensureTextLayers();
+      send('toolChanged',{tool});
+    }
   }
 
   function fitTextBox(slot,item){
@@ -2209,6 +2221,11 @@ try{
 
     const dispatch=(phase,e)=>{
       if(!slot.view)return;
+      if(phase==='down'&&inlineText){
+        suppressControlsUntil=Date.now()+400;
+        finishInlineText(true);
+        return;
+      }
       if(e.pointerType==='pen')handleStylusEvent(slot,phase,e);
       else if(e.pointerType==='mouse')handleMouseEvent(slot,phase,e);
       else handleTouchPointerEvent(slot,phase,e);
@@ -2529,7 +2546,7 @@ try{
 
   window.command=async m=>{
     if(disposed)return;
-    if(inlineText&&['tool','view','page','load','dispose','zoom','undo','redo','deleteItem','deleteSelected','upsertItem'].includes(m.type))finishInlineText();
+    if(inlineText&&['tool','view','page','load','dispose','zoom','undo','redo','deleteItem','deleteSelected','upsertItem'].includes(m.type))finishInlineText(m.type!=='tool');
     try{
       if(m.type==='dispose'){
         disposePdf();
@@ -2677,7 +2694,9 @@ try{
         penPan=!!m.enabled;penPanState=null;
       }else if(m.type==='tool'){
         resetGestures();
-        tool=m.tool||'select';
+        const nextTool=m.tool||'select';
+        if(nextTool==='textbox'&&tool!=='textbox')prevToolBeforeText=tool;
+        tool=nextTool;
         if(tool!=='crop'&&cropSel){const old=cropSel.slot;cropSel=null;paintSlot(old);}
         if(typeof m.fingerDraw==='boolean')fingerDraw=m.fingerDraw;
         if(tool!=='select'&&selection){const p=selection.page;selection=null;paintSlot(slots[p-1]);send('selection',{page:0,item:null});}
