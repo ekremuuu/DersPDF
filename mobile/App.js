@@ -1,4 +1,4 @@
-import {InvitePanel} from './invite-panel';
+import {InvitePanel,InviteReturnDialog} from './invite-panel';
 import Constants from 'expo-constants';
 import {requireOptionalNativeModule} from 'expo';
 import React,{startTransition,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -60,7 +60,7 @@ import {
 
 const legalConfig=Constants.expoConfig?.extra?.derspdfLegal||{};
 const policies=resolvePolicies(legalConfig);
-const privacyNoticeVersion=3;
+const privacyNoticeVersion=4;
 const CORE_SUBJECTS=['Matematik','Türkçe'];
 const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce','Geometri','Felsefe','Din Kültürü','Almanca'];
 const LIBRARY_SORTS=[
@@ -1348,10 +1348,10 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
   </>;
 
   const primaryAction=isWelcome
-    ?{title:inviteInput.trim()?'Doğrulama kodu al':'Devam et',disabled:!!plus.busy,onPress:async()=>{
+    ?{title:'Devam et',disabled:!!plus.busy,onPress:async()=>{
         if(inviteInput.trim()){
-          if(await plus.updateInvite('receive',inviteInput))setInviteInput('');
-          return;
+          if(!await plus.updateInvite('receive',inviteInput))return;
+          setInviteInput('');
         }
         moveSetup(1,()=>setStep(-1));
       }}
@@ -2688,7 +2688,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         refresh(dashboard());
         setSetupOpen(false);
         if(!data.onboarded){
-          openPlusForm('plus',null);
+          if(plus.invite.received?.end>Date.now())setForm('invite-return');
+          else openPlusForm('plus',null);
         }
       }}/></>;
   }
@@ -3344,11 +3345,12 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       </ScrollView>}
     </FloatingPanel>}
     {bookReceiver}
+    {form==='invite-return'&&<InviteReturnDialog received={plus.invite.received} onDone={()=>openPlusForm('plus',null)}/>}
     {plusScreenOpen&&<PlusModal onClose={closePlusForm}>
       {({close,dismiss})=><PlusScreen plus={plus}
         onBack={close} onLegal={id=>dismiss(()=>{setForm('settings');setPolicy(id);})} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
     </PlusModal>}
-    {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} fixedHeight={form==='settings'} title={form==='settings'?'Ayarlar':form==='feedback'?'Geri bildirim':
+    {form&&form!=='invite-return'&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} fixedHeight={form==='settings'} title={form==='settings'?'Ayarlar':form==='feedback'?'Geri bildirim':
       form==='plus'?'DersPDF Plus':form==='plus-theme'?'Temalarım':formTitle} revealBackground={form==='plus-theme'} bottom={form==='plus-theme'&&!wide}
       onClose={plusForm?closePlusForm:form==='feedback'?()=>{Keyboard.dismiss();setForm('settings');}:closeForm}
       footer={form==='settings'||form==='feedback'||plusForm?null:editorActions}>

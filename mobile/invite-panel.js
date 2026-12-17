@@ -1,6 +1,67 @@
 import React,{useState} from 'react';
-import {Alert,Pressable,Share,Text,TextInput,View} from 'react-native';
+import {Alert,Animated,Easing,Modal,Pressable,Share,StyleSheet,Text,TextInput,View,useWindowDimensions} from 'react-native';
 import {Ticket} from 'lucide-react-native';
+
+const holdDuration=1200;
+
+export function InviteReturnDialog({received,onDone}){
+  const [sending,setSending]=useState(false);
+  const {height,width,fontScale}=useWindowDimensions();
+  const compact=height<480*fontScale;
+  const sideBySide=compact&&width>=500;
+  const progress=React.useRef(new Animated.Value(0)).current;
+  const [buttonWidth,setButtonWidth]=useState(width);
+  React.useEffect(()=>()=>progress.stopAnimation(),[progress]);
+  function startHold(){
+    progress.setValue(0);
+    Animated.timing(progress,{
+      toValue:1,duration:holdDuration,easing:Easing.linear,useNativeDriver:true,
+    }).start();
+  }
+  React.useEffect(()=>{
+    if(!received&&!sending)onDone();
+  },[received,sending,onDone]);
+  if(!received)return null;
+  async function send(){
+    if(sending)return;
+    if(Date.now()>=received.end){onDone();return;}
+    setSending(true);
+    try{
+      const result=await Share.share({message:'DersPDF doğrulama kodum '+received.code});
+      if(result.action===Share.sharedAction)onDone();
+    }catch{
+      Alert.alert('Kod paylaşılamadı','Tekrar deneyebilirsin.');
+    }finally{
+      setSending(false);
+    }
+  }
+  const text={color:'#433661',textAlign:'center',fontSize:16};
+  return <Modal visible transparent animationType="fade" onRequestClose={()=>{}}>
+    <View style={{flex:1,backgroundColor:'rgba(16,9,38,0.62)',paddingHorizontal:sideBySide?44:16,justifyContent:'center',alignItems:'center'}}>
+      <View style={{width:'100%',maxWidth:sideBySide?580:440,backgroundColor:'#FCFAFF',borderRadius:24,
+        padding:compact?12:22,gap:compact?8:14}}>
+        <Text accessibilityRole="header" style={[text,{fontSize:22,fontWeight:'800'}]}>Doğrulama kodunu gönder</Text>
+        <Text style={text}>Davetin sayılması için bu kodu seni davet eden arkadaşına gönder.</Text>
+        <Text selectable style={[text,{backgroundColor:'#EEE6FC',borderRadius:12,padding:compact?8:14,fontSize:22,fontWeight:'800'}]}>{received.code}</Text>
+        <View style={{flexDirection:sideBySide?'row':'column',gap:compact?8:14}}>
+        <Pressable accessibilityRole="button" disabled={sending} onPress={send}
+          style={({pressed})=>({flex:sideBySide?1:undefined,justifyContent:'center',backgroundColor:'#6934AA',padding:compact?12:15,borderRadius:14,opacity:pressed||sending?0.7:1})}>
+          <Text style={[text,{color:'#FFF',fontWeight:'800'}]}>Gönder</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" disabled={sending} delayLongPress={holdDuration} onLongPress={onDone}
+          onLayout={event=>setButtonWidth(event.nativeEvent.layout.width)}
+          onPressIn={startHold} onPressOut={()=>progress.setValue(0)}
+          style={{flex:sideBySide?1:undefined,justifyContent:'center',padding:compact?8:12,borderRadius:14,overflow:'hidden',backgroundColor:'#EEE7FA'}}>
+          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:'#B89AEE',
+            transform:[{translateX:progress.interpolate({inputRange:[0,1],outputRange:[-buttonWidth,0]})}]}]}/>
+          <Text style={[text,{color:'#302047',fontWeight:'800'}]}>Yine de kapat</Text>
+          <Text style={[text,{color:'#302047',fontSize:13,marginTop:4}]}>Kapatmak için basılı tut</Text>
+        </Pressable>
+        </View>
+      </View>
+    </View>
+  </Modal>;
+}
 
 export function InvitePanel({plus,setup=false,input,onInput}){
   const [local,setLocal]=useState('');
@@ -10,9 +71,9 @@ export function InvitePanel({plus,setup=false,input,onInput}){
   const setValue=setup?onInput:setLocal;
   const formatCode=text=>{
     const sharedCode=setup
-      ?text.match(/\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){4}\b/i)?.[0]
-      :text.match(/\b[A-F0-9]{4}(?:-[A-F0-9]{4}){2}\b/i)?.[0];
-    const characters=(sharedCode??text).replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,setup?20:12);
+      ?text.match(/\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){6}\b/i)?.[0]
+      :text.match(/\b[A-F0-9]{4}(?:-[A-F0-9]{4}){4}(?:(?:-[A-F0-9]{4}){2})?\b/i)?.[0];
+    const characters=(sharedCode??text).replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,28);
     setValue(characters.replace(/.{4}(?=.)/g,'$&-'));
   };
   const {invite,inviteReady,busy}=plus;
@@ -37,7 +98,7 @@ export function InvitePanel({plus,setup=false,input,onInput}){
       <Ticket size={19} color={setup?'#7138A4':'#9BE6DF'} accessible={false}/>
       <TextInput accessibilityLabel={label} value={value} onChangeText={formatCode} autoCorrect={false}
         spellCheck={false} autoCapitalize="characters" onFocus={()=>setCodeFocused(true)} onBlur={()=>setCodeFocused(false)}
-        placeholder={setup?'Kodu yaz veya yapıştır':'XXXX-XXXX-XXXX'} placeholderTextColor={setup?'#6D5A83':'#9ECBD2'}
+        placeholder={setup?'Kodu yaz veya yapıştır':'Doğrulama kodu'} placeholderTextColor={setup?'#6D5A83':'#9ECBD2'}
         style={{flex:1,minHeight:50,paddingVertical:8,color:ink.color,fontSize:16,
           fontWeight:'700',fontVariant:['tabular-nums']}}/>
     </View>
@@ -56,7 +117,7 @@ export function InvitePanel({plus,setup=false,input,onInput}){
         </Pressable>;
       })}
     </View>}
-    {received&&(setup||showReceived)&&<>
+    {received&&!setup&&showReceived&&<>
       <Text style={ink}>Bu kodu seni davet edene geri gönder.</Text>
       <Text selectable style={codeStyle}>{received.code}</Text>
       {action('Doğrulama kodunu paylaş',()=>share(received.code,'DersPDF doğrulama kodum'))}

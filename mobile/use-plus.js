@@ -11,6 +11,11 @@ import { launchPlan } from './plus-plan.cjs';
 const LEGACY_REWARD_CACHE='derspdf.plus.videoUntil.v1';
 const REWARD_CACHE='derspdf.plus.videoReward.v2';
 const messageOf=error=>error?.message||'İşlem tamamlanamadı. Biraz sonra tekrar dene.';
+function inviteRelease(){
+  const update=require('./startup-prompts').getExpoUpdates();
+  const app=require('expo-application');
+  return [app.nativeApplicationVersion,app.nativeBuildVersion,update?.updateId||'embedded'].join('/');
+}
 
 export function usePlus(privacyNoticeSeen){
   const key='derspdf.invites.v1';
@@ -37,8 +42,15 @@ export function usePlus(privacyNoticeSeen){
   useEffect(()=>{
     if(!privacyNoticeSeen)return;
     let active=true, sdk;
-    SecureStore.getItemAsync(key).then(raw=>{
-      if(active)setSaved(raw?JSON.parse(raw):empty);
+    SecureStore.getItemAsync(key).then(async raw=>{
+      let data=raw?JSON.parse(raw):empty;
+      if(data.received?.seed&&require('expo').requireOptionalNativeModule('ExpoCrypto')){
+        const next=await change(data,'refresh','',Date.now(),require('expo-crypto'),null,null,inviteRelease());
+        if(!active)return;
+        if(next.received!==data.received)await SecureStore.setItemAsync(key,JSON.stringify(next));
+        data=next;
+      }
+      if(active)setSaved(data);
     }).catch(()=>setMessage('Davet kaydı okunamadı.'));
     purchaseStore().then(async value=>{
       if(!active||!value)return;
@@ -131,7 +143,20 @@ export function usePlus(privacyNoticeSeen){
         const version=isRunningInExpoGo()
           ?require('expo-constants').default.expoConfig?.version
           :require('expo-application').nativeApplicationVersion;
-        const next=await change(saved,kind,input,Date.now(),require('expo-crypto'),version);
+        const app=require('expo-application');
+        const crypto=require('expo-crypto');
+        const iosKey='derspdf.invites.device.v1';
+        let device=Platform.OS==='ios'?await SecureStore.getItemAsync(iosKey):null;
+        if(!device){
+          const id=Platform.OS==='ios'?await app.getIosIdForVendorAsync():app.getAndroidId();
+          if(id){
+            device=await crypto.digestStringAsync('SHA-256','derspdf-invite/'+Platform.OS+'/'+id.toLowerCase());
+            if(Platform.OS==='ios')await SecureStore.setItemAsync(iosKey,device,{
+              keychainAccessible:SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+            });
+          }
+        }
+        const next=await change(saved,kind,input,Date.now(),crypto,version,device,inviteRelease());
         await SecureStore.setItemAsync(key,JSON.stringify(next));
         setSaved(next);
         setNow(Date.now());
