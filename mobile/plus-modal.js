@@ -4,7 +4,7 @@ import { AccessibilityInfo,Animated,Easing,Modal } from 'react-native';
 const orientations=['portrait','portrait-upside-down','landscape-left','landscape-right'];
 
 // Keep the content mounted until the transparent overlay has faded out.
-export function PlusModal({onClose,children}){
+export function PlusModal({onClose,children,overlay,onCloseOverlay}){
   const opacity=useRef(new Animated.Value(0)).current;
   const closing=useRef(false);
   const [shown,setShown]=useState(false);
@@ -31,9 +31,10 @@ export function PlusModal({onClose,children}){
       .start(({finished})=>{if(finished)after();});
   }
   return <Modal transparent presentationStyle="overFullScreen" statusBarTranslucent animationType="none"
-    supportedOrientations={orientations} onShow={show} onRequestClose={()=>dismiss()}>
+    supportedOrientations={orientations} onShow={show} onRequestClose={()=>overlay?onCloseOverlay():dismiss()}>
     <Animated.View pointerEvents={blocked?'none':'auto'} style={{flex:1,opacity}}>
       {children({close:()=>dismiss(),dismiss,shown})}
+      {overlay}
     </Animated.View>
   </Modal>;
 }

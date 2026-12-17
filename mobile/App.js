@@ -2723,6 +2723,12 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const plusForm=form==='plus'||form==='plus-theme';
   // Plus vitrini tam ekran açılır; aktif aboneliğde tema düzenleyici normal panelde kalır.
   const plusScreenOpen=form==='plus'||((form==='plus-theme'||form==='stuck')&&!plus.active);
+  const policyPanel=policy&&<FloatingPanel key={policy} title={policies[policy].title} onClose={()=>setPolicy(null)}>
+    <Button quiet title={policy==='terms'?'Gizlilik ve KVKK':'Kullanım şartları'} onPress={()=>setPolicy(policy==='terms'?'privacy':'terms')}/>
+    <PolicySections policy={policy}/>
+    {!!legalConfig[policy+'Url']&&<Button quiet title="Web’de aç" onPress={()=>Linking.openURL(legalConfig[policy+'Url'])
+      .catch(()=>Alert.alert('Bağlantı açılamadı','Metne bu ekrandan erişebilirsin.'))}/>}
+  </FloatingPanel>;
   const plusDestination=plus.active?'plus-theme':'plus';
   const plusShortcut=<PlusHomeShortcut active={plus.active} onPress={()=>{
     haptic.tap();
@@ -3346,9 +3352,9 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     </FloatingPanel>}
     {bookReceiver}
     {form==='invite-return'&&<InviteReturnDialog received={plus.invite.received} onDone={()=>openPlusForm('plus',null)}/>}
-    {plusScreenOpen&&<PlusModal onClose={closePlusForm}>
+    {plusScreenOpen&&<PlusModal onClose={closePlusForm} overlay={policyPanel} onCloseOverlay={()=>setPolicy(null)}>
       {({close,dismiss})=><PlusScreen plus={plus}
-        onBack={close} onLegal={id=>dismiss(()=>{setForm('settings');setPolicy(id);})} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
+        onBack={close} onLegal={setPolicy} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
     </PlusModal>}
     {form&&form!=='invite-return'&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} fixedHeight={form==='settings'} title={form==='settings'?'Ayarlar':form==='feedback'?'Geri bildirim':
       form==='plus'?'DersPDF Plus':form==='plus-theme'?'Temalarım':formTitle} revealBackground={form==='plus-theme'} bottom={form==='plus-theme'&&!wide}
@@ -3362,12 +3368,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
           onSelect={themeActions.select} onDelete={themeActions.remove}
           onPreview={themeActions.preview} onSave={themeActions.create}/>:editorBody}
     </FloatingPanel>}
-    {policy&&<FloatingPanel key={policy} title={policies[policy].title} onClose={()=>setPolicy(null)}>
-      <Button quiet title={policy==='terms'?'Gizlilik ve KVKK':'Kullanım şartları'} onPress={()=>setPolicy(policy==='terms'?'privacy':'terms')}/>
-      <PolicySections policy={policy}/>
-      {!!legalConfig[policy+'Url']&&<Button quiet title="Web’de aç" onPress={()=>Linking.openURL(legalConfig[policy+'Url'])
-        .catch(()=>Alert.alert('Bağlantı açılamadı','Metne bu ekrandan erişebilirsin.'))}/>}
-    </FloatingPanel>}
+    {!plusScreenOpen&&policyPanel}
     {goalTagEditorOpen&&form==='goal'&&<FloatingPanel title="Konu / Etiket seç ve yönet" onClose={()=>{Keyboard.dismiss();setGoalTagEditorOpen(false);}}>
       <CategoryEditor kind="tag" names={tags} selected={tag}
         onPick={value=>{Keyboard.dismiss();if(tag!==value)loadGoal(subject,value);setCustomTag(false);setGoalTagEditorOpen(false);}}

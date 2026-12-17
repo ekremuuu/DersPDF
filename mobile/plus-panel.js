@@ -38,7 +38,7 @@ function RewardCountdown({until}){
 function PlusStatus({plus}){
   const {storePlus,inviteRemaining,rewardRemaining,invite,rewardUntil}=plus;
   // Ödüller aynı anda işler; erişim son ödül bittiğinde sona erer.
-  const until=Math.max(inviteRemaining>0?invite.until:0,rewardRemaining>0?rewardUntil:0);
+  const until=Math.max(inviteRemaining>0?invite.until:0,rewardRemaining>0?rewardUntil:0,plus.preview?plus.previewUntil:0);
   return <EntryMotion from="top" style={{alignSelf:'center',width:'100%',maxWidth:540,paddingVertical:8,gap:4}}>
     <Text accessibilityLiveRegion="polite" numberOfLines={1} adjustsFontSizeToFit
       style={{color:'#FFF',fontSize:34,fontWeight:'900',textAlign:'center'}}>
@@ -400,7 +400,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
 
   const [inviteOpen,setInviteOpen]=useState(false);
   const hasRewards=!storePlus;
-  const [section,setSection]=useState(storePlus?'paid':'free');
+  const [section,setSection]=useState('paid');
   const sectionTabs=hasRewards&&<View accessibilityRole="tablist" style={{flexDirection:'row',gap:6}}>
     {[['paid','Abonelik',PAID_TONE],['free','Ücretsiz Plus',FREE_TONE]].map(([id,label,tone])=>{
       const selected=section===id;
@@ -541,11 +541,16 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
           </Pressable>
            {compact&&<View accessibilityRole="header" style={{flex:1,alignItems:'center'}}><OutlinedTitle size={Math.round(27*u)} color="#FFD05F">DersPDF Plus</OutlinedTitle></View>}
            {canShareApp&&<Pressable accessibilityRole="button" accessibilityLabel="Arkadaşına öner" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} onPress={shareApp}><Share2 size={19} color="#FFFFFF"/></Pressable>}
-          {compact&&(__DEV__?<Pressable accessibilityRole="button" style={ps.devBtn} onPress={plus.togglePreview}><Text style={ps.ghostText}>{preview?'Önizlemeyi kapat':'Plus’ı önizle'}</Text></Pressable>:<View style={{width:44}}/>)}
+          {compact&&!canShareApp&&<View style={{width:44}}/>}
         </View>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{flexGrow:1}}>
+      <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{flexGrow:1}}
+        bounces={false} alwaysBounceVertical={false} overScrollMode="never" contentInsetAdjustmentBehavior="never">
+      {__DEV__&&<Pressable accessibilityRole="button" accessibilityState={{selected:preview}} onPress={plus.togglePreview}
+        style={({pressed})=>[ps.devBtn,{minHeight:44,justifyContent:'center',marginBottom:8,backgroundColor:preview?'#392567':'#FFD05F',opacity:pressed?0.75:1}]}>
+        <Text style={[ps.ghostText,{fontSize:15,color:preview?'#FFF':'#291D35'}]}>{preview?'Plus testini kapat':'14 günlük Plus’ı dene'}</Text>
+      </Pressable>}
       {plus.active&&<View style={[sidePadding,{paddingBottom:8}]}><PlusStatus plus={plus}/></View>}
       {compact?<View style={[sidePadding,{flexGrow:1,paddingBottom:insets.bottom+4,flexDirection:landscape?'row':'column',alignItems:'center',justifyContent:'center',gap:6}]}>
         <View style={landscape?{flex:.7,gap:8}:{width:'100%'}}>{center}{landscape&&sectionTabs}
@@ -572,9 +577,6 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
             {freeCard&&<View style={ps.colSide}>{freeCard}</View>}
           </View>
           {!!message&&<EntryMotion from="top" motionKey={message}><Text style={ps.message} accessibilityLiveRegion="polite">{message}</Text></EntryMotion>}
-          {__DEV__&&<Pressable accessibilityRole="button" onPress={plus.togglePreview} style={ps.devBtn}>
-            <Text style={ps.ghostText}>{preview?'Plus önizlemesini kapat':'Plus’ı önizle'}</Text>
-          </Pressable>}
         </View>
       </View>}
       </ScrollView>
@@ -594,7 +596,8 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
                   <X size={22} color="#D4FBF1"/>
                 </Pressable>
               </View>
-              <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flexShrink:1,flexGrow:0}}>
+              <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flexShrink:1,flexGrow:0}}
+                bounces={false} alwaysBounceVertical={false} overScrollMode="never">
                 {plus.inviteRemaining>0&&<PlusStatus plus={plus}/>}
                 <InvitePanel plus={plus}/>
               </ScrollView>

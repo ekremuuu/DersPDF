@@ -24,7 +24,8 @@ export function usePlus(privacyNoticeSeen){
   const [reward,setReward]=useState({until:0,progress:0});
   const [now,setNow]=useState(Date.now);
   const [rewardReady,setRewardReady]=useState(false);
-  const [preview,setPreview]=useState(false);
+  const [previewUntil,setPreviewUntil]=useState(0);
+  const preview=previewUntil>now;
   const [plans,setPlans]=useState([]);
   const [loadingPlans,setLoadingPlans]=useState(salesAvailable);
   const [busy,setBusy]=useState(null);
@@ -102,10 +103,10 @@ export function usePlus(privacyNoticeSeen){
   const {remaining,wait}=videoReward(reward.until,now);
   useEffect(()=>{
     const expiry=Math.min(invite.sent?.end||Infinity,invite.received?.end||Infinity)-now;
-    if(!remaining&&!inviteRemaining&&!isFinite(expiry))return;
-    const timer=setTimeout(()=>setNow(Date.now()),Math.min(60000,expiry,inviteRemaining||Infinity,remaining||Infinity,wait||Infinity));
+    if(!remaining&&!inviteRemaining&&!isFinite(expiry)&&!preview)return;
+    const timer=setTimeout(()=>setNow(Date.now()),Math.min(60000,expiry,inviteRemaining||Infinity,remaining||Infinity,wait||Infinity,preview?previewUntil-now:Infinity));
     return ()=>clearTimeout(timer);
-  },[now,remaining,wait,saved]);
+  },[now,remaining,wait,saved,preview,previewUntil]);
 
   async function run(name,work){
     if(action.current)return false;
@@ -167,9 +168,14 @@ export function usePlus(privacyNoticeSeen){
       }
     }),
     active:storePlus||inviteRemaining>0||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardUntil:reward.until,rewardWait:wait,rewardProgress:reward.progress,
-    preview,plans,loadingPlans,busy,message,
+    preview,previewUntil,plans,loadingPlans,busy,message,
     purchaseAvailable,salesAvailable,adsAvailable,rewardReady,
-    togglePreview:()=>{if(__DEV__)setPreview(value=>!value);},
+    togglePreview:()=>{
+      if(!__DEV__)return;
+      const start=Date.now();
+      setNow(start);
+      setPreviewUntil(preview?0:start+14*86400000);
+    },
     clearMessage:()=>setMessage(''),
     purchase:plan=>run('purchase',async()=>{
       if(!salesAvailable||!storeRef.current||!plans.includes(plan))throw Error('Abonelik seçeneği şu anda hazır değil.');
