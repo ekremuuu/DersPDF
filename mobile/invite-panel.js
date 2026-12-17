@@ -1,9 +1,11 @@
 import React,{useState} from 'react';
 import {Alert,Pressable,Share,Text,TextInput,View} from 'react-native';
+import {Ticket} from 'lucide-react-native';
 
 export function InvitePanel({plus,setup=false,input,onInput}){
   const [local,setLocal]=useState('');
   const [showReceived,setShowReceived]=useState(false);
+  const [codeFocused,setCodeFocused]=useState(false);
   const value=setup?input:local;
   const setValue=setup?onInput:setLocal;
   const {invite,inviteReady,busy}=plus;
@@ -11,8 +13,8 @@ export function InvitePanel({plus,setup=false,input,onInput}){
   const {sent,received,count,joined}=invite;
   const ink={color:setup?'#433661':'#E3FAF8',fontWeight:'700',fontSize:setup?14:16,textAlign:'center'};
   const codeStyle={...ink,fontSize:setup?16:22,letterSpacing:0.8,fontVariant:['tabular-nums']};
-  const action=(label,onPress)=><Pressable accessibilityRole="button" disabled={!!busy} onPress={onPress}
-    style={({pressed})=>({backgroundColor:'#D4FBF1',borderRadius:12,padding:12,minHeight:44,opacity:(pressed||busy)?0.65:1})}>
+  const action=(label,onPress,unavailable=false)=><Pressable accessibilityRole="button" disabled={!!busy||unavailable} onPress={onPress}
+    style={({pressed})=>({backgroundColor:'#D4FBF1',borderRadius:12,padding:12,minHeight:44,opacity:(pressed||busy||unavailable)?0.65:1})}>
     <Text style={{color:'#074859',fontWeight:'800',textAlign:'center'}}>{label}</Text></Pressable>;
   function share(code,info){
     const url=process.env.EXPO_PUBLIC_DERSPDF_INSTALL_URL;
@@ -20,14 +22,22 @@ export function InvitePanel({plus,setup=false,input,onInput}){
       .catch(()=>Alert.alert('Kod paylaşılamadı'));
   }
   const label=setup?'Davet kodu (isteğe bağlı)':'Arkadaşından gelen doğrulama kodu';
-  const form=<>
-    <Text style={ink}>{label}</Text>
-    <TextInput accessibilityLabel={label} value={value} onChangeText={setValue} autoCorrect={false}
-      autoCapitalize="characters" maxLength={24} style={{backgroundColor:'#fff',borderColor:'#998ABF',borderWidth:1,color:'#30264A',borderRadius:12,padding:10,minHeight:48,fontSize:16,textAlign:'center'}}/>
-    {!setup&&!!value.trim()&&action('Daveti doğrula',async()=>{
+  const form=<View style={{gap:8}}>
+    <Text style={[ink,{textAlign:'left'}]}>{label}</Text>
+    <View style={{flexDirection:'row',alignItems:'center',gap:10,paddingHorizontal:12,borderRadius:14,borderWidth:1,
+      backgroundColor:setup?'#FCF9FF':'#092B40',
+      borderColor:setup?(codeFocused?'#7138A4':'#BEADD6'):(codeFocused?'#83EEE3':'#548C9E')}}>
+      <Ticket size={19} color={setup?'#7138A4':'#9BE6DF'} accessible={false}/>
+      <TextInput accessibilityLabel={label} value={value} onChangeText={setValue} autoCorrect={false}
+        spellCheck={false} autoCapitalize="characters" onFocus={()=>setCodeFocused(true)} onBlur={()=>setCodeFocused(false)}
+        placeholder={setup?'Kodu yaz veya yapıştır':'XXXX-XXXX-XXXX'} placeholderTextColor={setup?'#6D5A83':'#9ECBD2'}
+        maxLength={setup?24:14} style={{flex:1,minHeight:50,paddingVertical:8,color:ink.color,fontSize:16,
+          fontWeight:'700',fontVariant:['tabular-nums']}}/>
+    </View>
+    {!setup&&action('Daveti doğrula',async()=>{
       if(await plus.updateInvite('redeem',value))setValue('');
-    })}
-  </>;
+    },!value.trim())}
+  </View>;
   return <View style={{gap:12,padding:setup?12:0,backgroundColor:setup?'#F4EFFF':'transparent',borderRadius:16}}>
     {!setup&&received&&<View accessibilityRole="tablist" style={{flexDirection:'row',gap:8}}>
       {['Davet gönder','Gelen davet'].map((label,index)=>{
