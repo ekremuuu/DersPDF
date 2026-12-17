@@ -1,10 +1,15 @@
 import {Alert,AppState} from 'react-native';
+import {requireOptionalNativeModule} from 'expo';
 import {previousCrash} from './diagnostics';
 import {composeSupport,SUPPORT} from './support';
 
 const ask=(title,text,no,yes)=>new Promise(resolve=>Alert.alert(title,text,[
   {text:no,style:'cancel',onPress:()=>resolve(false)}, {text:yes,onPress:()=>resolve(true)},
 ],{cancelable:false}));
+export function getExpoUpdates(){
+  if(__DEV__||!requireOptionalNativeModule('ExpoUpdates'))return null;
+  return require('expo-updates');
+}
 let started=false;
 export async function runStartupPrompts(){
   if(started||AppState.currentState==='background')return;
@@ -18,9 +23,8 @@ export async function runStartupPrompts(){
   }
   if(__DEV__)return;
   try{
-    // Expo Go and older native builds can load this bundle without ExpoUpdates.
-    const Updates=require('expo-updates');
-    if(!Updates.isEnabled)return;
+    const Updates=getExpoUpdates();
+    if(!Updates?.isEnabled)return;
     const result=await Updates.checkForUpdateAsync();
     if((!result.isAvailable&&!result.isRollBackToEmbedded)||AppState.currentState!=='active')return;
     if(!await ask('DersPDF güncellensin mi?','Yeni sürümü şimdi indirebilirsin. Çalışman bölünmez; güncelleme bir sonraki açılışta kullanılır.','Şimdi değil','Güncelle'))return;

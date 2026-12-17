@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import {requireOptionalNativeModule} from 'expo';
 import React,{startTransition,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {
   AccessibilityInfo, Alert, Animated, BackHandler, Dimensions, Easing, Image, Keyboard, KeyboardAvoidingView, Modal,
@@ -29,7 +30,7 @@ import { applyPlusColors,isThemeColor,nextHomeTheme,readThemeLibrary } from './p
 import { PlusThemeExample } from './plus-theme-example';
 import { usePlus } from './use-plus';
 import { composeSupport,SUPPORT } from './support';
-import {runStartupPrompts} from './startup-prompts';
+import {getExpoUpdates,runStartupPrompts} from './startup-prompts';
 import policies from './policies.json';
 import { countAnnotations, exportAnnotatedPdf, normalizeAnnotations } from './preview-model';
 import {
@@ -470,30 +471,24 @@ function AppVersionInfo(){
   let buildVersion;
   let otaVersion='Yerleşik sürüm';
   if(!inExpoGo){
-    try{
+    if(requireOptionalNativeModule('ExpoApplication')){
       const application=require('expo-application');
       appVersion=application.nativeApplicationVersion??appVersion;
       buildVersion=application.nativeBuildVersion;
-    }catch{}
-    try{
-      const updates=require('expo-updates');
-      if(updates.isEnabled&&!updates.isEmbeddedLaunch&&updates.updateId){
-        otaVersion=updates.updateId.slice(0,8);
-      }
-    }catch{}
+    }
+  }
+  const updates=inExpoGo?null:getExpoUpdates();
+  if(updates?.isEnabled&&!updates.isEmbeddedLaunch&&updates.updateId){
+    otaVersion=updates.updateId.slice(0,8);
   }
   if(inExpoGo||__DEV__)otaVersion='Geliştirme oturumu';
+  else if(!updates?.isEnabled)otaVersion='Kullanılamıyor';
 
   async function checkForUpdate(){
-    if(checking)return;
+    if(checking||!updates?.isEnabled)return;
     setUpdateState('checking');
     setUpdateMessage('');
     try{
-      const updates=require('expo-updates');
-      if(!updates.isEnabled){
-        setUpdateMessage('Bu derlemede OTA güncellemeleri kullanılamıyor.');
-        return;
-      }
       const result=await updates.checkForUpdateAsync();
       if(!result.isAvailable&&!result.isRollBackToEmbedded){
         setUpdateMessage('Yeni güncelleme bulunamadı.');
@@ -523,7 +518,7 @@ function AppVersionInfo(){
       <Text style={s.bodyText}>OTA güncellemesi</Text>
       <Text selectable style={s.meta}>{otaVersion}</Text>
     </View>
-    {inExpoGo||__DEV__?<Text style={s.meta}>OTA kontrolü uygulama derlemesinde kullanılabilir.</Text>:
+    {!updates?.isEnabled?<Text style={s.meta}>OTA kontrolü bu oturumda kullanılamıyor.</Text>:
       <Button quiet title={updateState==='downloading'?'Güncelleme indiriliyor…':
         checking?'Güncellemeler kontrol ediliyor…':'Güncellemeleri kontrol et'}
         icon={RefreshCw} disabled={checking} onPress={checkForUpdate}/>}

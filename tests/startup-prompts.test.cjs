@@ -4,6 +4,7 @@ const {code}=transformFileSync(require.resolve('../mobile/startup-prompts'),{plu
 function launch({crash,accept,available=true,mail=true,dev=false,missingUpdates=false}){
   const calls=[];
   const deps={
+    expo:{requireOptionalNativeModule(name){assert.equal(name,'ExpoUpdates');return missingUpdates?null:{};}},
     'react-native':{AppState:{currentState:'active'},Alert:{alert(_title,_body,buttons){if(buttons)buttons[accept?1:0].onPress();}}},
     'expo-updates':{isEnabled:true,async checkForUpdateAsync(){calls.push('check');return {isAvailable:available};},async fetchUpdateAsync(){calls.push('download');}},
     './diagnostics':{previousCrash:()=>crash&&{body:'technical summary',clear:()=>calls.push('clear')}},
@@ -25,7 +26,7 @@ test('OTA downloads only on affirmative consent and an available update',async()
 });
 test('startup works without ExpoUpdates; development never loads it',async()=>{
   assert.deepEqual(await launch({dev:true,missingUpdates:true}),[]);
-  assert.deepEqual(await launch({missingUpdates:true}),['load updates']);
+  assert.deepEqual(await launch({missingUpdates:true}),[]);
 });
 test('crash consent precedes updates; decline discards, unavailable mail retains report',async()=>{
   assert.deepEqual(await launch({crash:true,accept:false}),['clear']);assert.deepEqual(await launch({crash:true,accept:true,mail:false}),['mail']);
