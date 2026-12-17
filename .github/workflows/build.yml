@@ -48,7 +48,7 @@ jobs:
           const runtime = resources.match(/name="expo_runtime_version"[^>]*>([^<]+)</)?.[1];
           const headers = manifest.match(/UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY" android:value="([^"]+)"/)?.[1];
           const channel = JSON.parse(headers?.replaceAll('&quot;', '"') ?? '{}')['expo-channel-name'];
-          if (expo.runtimeVersion?.policy !== 'appVersion' || runtime !== expo.version ||
+          if (runtime !== expo.runtimeVersion ||
               channel !== build.production?.channel || !manifest.includes(expo.updates.url)) {
             throw new Error('Android native OTA configuration must match app.json and eas.json.');
           }

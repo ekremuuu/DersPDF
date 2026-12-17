@@ -5,9 +5,7 @@
     "owner": "ekremus-team",
     "scheme": "derspdf",
     "version": "1.1.0",
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
+    "runtimeVersion": "1.1.0",
     "updates": {
       "url": "https://u.expo.dev/474231c2-a51e-4510-811d-e94e384f04be",
       "checkAutomatically": "NEVER",
