@@ -2,12 +2,13 @@ import React,{createContext,useCallback,useContext,useEffect,useId,useMemo,useRe
 import { AccessibilityInfo, Alert, Animated, Easing, Pressable, Share, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg,{Circle,Defs,LinearGradient,Path,RadialGradient,Rect,Stop} from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Gift, GraduationCap, Lock, NotebookPen, Pencil, Play, Plus, Share2, Sparkles, Star, Trash2 } from 'lucide-react-native';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Gift, GraduationCap, Lock, NotebookPen, Pencil, Play, Plus, Share2, Sparkles, Star, Trash2, Users } from 'lucide-react-native';
 import { Button, EntryMotion, themes, useTheme } from './ui';
 import { VisualColorPicker } from './reader-widgets';
 import { PlusDuriStage } from './plus-duri-stage';
 import { PlusFeaturePreview } from './plus-feature-preview';
 import { PLUS_FEATURES } from './plus-features';
+import { MAX_REWARD_MS } from './video-reward.cjs';
 
 const installUrl=process.env.EXPO_PUBLIC_DERSPDF_INSTALL_URL;
 const canShareApp=installUrl?.startsWith('https://');
@@ -42,11 +43,12 @@ const TILE_COLOR={themes:['#FDBA74','#EA580C'],stuck:['#FCA5A5','#DC2626'],scrat
 const PAID_TONE={rim:'#F7CB72',lip:'#81430D',glow:'#F6A531',spark:'#FFEDAA',stops:[['0','#E7A344'],['0.36','#AD601A'],['1','#73360F']]};
 const FREE_TONE={rim:'#79EFE5',lip:'#0A4E61',glow:'#34C9CC',spark:'#C3FFF8',stops:[['0','#237F8D'],['0.38','#10546A'],['1','#0C304B']]};
 const GOLD_BTN={stops:[['0','#FFF6C2'],['0.5','#FFC83D'],['1','#F59E0B']],lip:'#9A5B07',glow:'#FFC83D',text:'#2B1D00'};
-const TEAL_BTN={stops:[['0','#D1FAE5'],['0.5','#6EE7B7'],['1','#14B8A6']],lip:'#0B6E63',glow:'#5EEAD4',text:'#052E2B'};
 const MUTED_BTN={stops:[['0','#C4B5FD'],['1','#6D5BC7']],lip:'#41347F',glow:'#A78BFA',text:'#1E1B4B'};
 const GREEN_BTN={stops:[['0','#D1FAE5'],['1','#10B981']],lip:'#065F46',glow:'#34D399',text:'#052E2B'};
 const GOLD_MEDAL=[['0','#FFF7C2'],['0.5','#FFC83D'],['1','#B7791F']];
 const MINT_MEDAL=[['0','#D1FAF5'],['0.5','#5EEAD4'],['1','#0F766E']];
+const INVITE_TONE={rim:'#73DDDA',glow:'#48BDCB',badge:[['0','#FFF3A3'],['1','#F8AD38']],icon:[['0','#8DEBFF'],['1','#3561CB']]};
+const AD_TONE={rim:'#68C8D5',glow:'#3AB4CE',badge:[['0','#FFD9AE'],['1','#F29139']],icon:[['0','#FFB079'],['1','#D63569']],bar:[['0','#FFE6AB'],['1','#F39D48']]};
 const CORNERS=[{top:6,left:6},{top:6,right:6},{bottom:6,left:6},{bottom:6,right:6}];
 const DOODLES=[
   {Icon:BookOpen,color:'#E4A4FF',style:{top:'12%',left:'6%',transform:[{rotate:'-17deg'}]}},
@@ -109,6 +111,17 @@ function makeStyles(u,wide,compact){
     tile:{flex:1,minWidth:0,minHeight:n(75),borderRadius:n(12),paddingHorizontal:n(4),paddingVertical:n(6),alignItems:'center',justifyContent:'center',gap:n(3),borderWidth:1.5,borderBottomWidth:4,borderColor:'#E8B96C',borderBottomColor:'#6A3518',backgroundColor:'#8A4D23'},
     tileIcon:{width:n(44),height:n(38),alignItems:'center',justifyContent:'center'},
     tileText:{color:'#FFF4DA',fontWeight:'900',fontSize:n(12.5),lineHeight:n(15),textAlign:'center'},
+    taskList:{gap:n(compact?14:20),paddingTop:n(10)},
+    task:{minHeight:n(compact?74:108),borderRadius:n(13),borderWidth:2,borderBottomWidth:4,paddingHorizontal:n(10),paddingTop:n(16),paddingBottom:n(9),gap:n(7),justifyContent:'center',backgroundColor:'#0C3549',shadowOpacity:0.36,shadowRadius:n(8),shadowOffset:{width:0,height:n(2)},elevation:3},
+    taskBadgeWrap:{position:'absolute',top:n(-11),left:0,right:0,alignItems:'center',zIndex:3},
+    taskBadge:{paddingHorizontal:n(10),height:n(21),maxWidth:'90%',borderRadius:n(11),justifyContent:'center',overflow:'hidden',borderWidth:1.5,borderColor:'#FFFFFF'},
+    taskBadgeText:{color:'#2B1400',fontWeight:'900',fontSize:n(10),letterSpacing:0.3},
+    taskRow:{flexDirection:'row',alignItems:'center',gap:n(10),paddingRight:n(14)},
+    taskIcon:{width:n(44),height:n(44),borderRadius:n(14),alignItems:'center',justifyContent:'center',overflow:'hidden',borderWidth:1.5,borderColor:'rgba(255,255,255,0.6)'},
+    taskTitle:{color:'#FFFFFF',fontWeight:'900',fontSize:n(14),lineHeight:n(17)},
+    taskMeta:{color:'#BDECF1',fontWeight:'800',fontSize:n(12),marginTop:2},
+    track:{height:n(10),borderRadius:n(6),backgroundColor:'#041A2A',borderWidth:1,borderColor:'#4C8B9E',overflow:'hidden'},
+    fillWrap:{height:'100%',borderRadius:n(6),overflow:'hidden'},
     cardFoot:{gap:n(6),alignItems:'stretch',marginTop:'auto'},
     btn:{minHeight:44,borderRadius:n(12),borderWidth:1.5,borderColor:'rgba(255,255,255,0.72)',borderBottomWidth:4,paddingVertical:n(8),paddingHorizontal:n(8),alignItems:'center',justifyContent:'center',overflow:'hidden'},
     btnShine:{position:'absolute',top:0,left:0,right:0,height:'45%',backgroundColor:'rgba(255,255,255,0.28)'},
@@ -276,6 +289,32 @@ function Button3D({tone,label,sub,onPress,disabled,dimWhenDisabled=true,accessib
 }
 
 
+function RewardCard({tone,badge,Icon,title,meta,progress=0,progressLabel,disabled,onPress}){
+  const {ps,u}=usePlusStyle();
+  return <Pressable accessibilityRole="button" accessibilityState={{disabled}} accessibilityLabel={`${title}, ${badge}, ${meta}${progressLabel?`, ${progressLabel}`:''}`} disabled={disabled} onPress={onPress}
+    style={({pressed})=>[ps.task,{borderColor:tone.rim,shadowColor:tone.glow},pressed&&!disabled&&ps.pressed]}>
+    <Fill stops={[['0','#25647C'],['0.55','#154B66'],['1','#12364F']]} radius={10*u}/>
+    <View pointerEvents="none" style={ps.taskBadgeWrap}><View style={ps.taskBadge}>
+      <Fill stops={tone.badge} radius={10}/>
+      <Text style={ps.taskBadgeText}>{badge}</Text>
+    </View></View>
+    <Sparkle size={13} style={{top:8*u,right:8*u}}/>
+    <View style={ps.taskRow}>
+      <View style={ps.taskIcon}>
+        <Fill stops={tone.icon} radius={13}/>
+        <Icon size={26*u} color="#FFFFFF" strokeWidth={2}/>
+      </View>
+      <View style={ps.flex}>
+        <Text style={ps.taskTitle}>{title}</Text>
+        <Text style={ps.taskMeta}>{meta}</Text>
+      </View>
+    </View>
+    <View style={ps.track}>
+      {progress>0&&<View style={[ps.fillWrap,{width:`${progress}%`}]}><Fill stops={tone.bar} radius={6}/></View>}
+    </View>
+  </Pressable>;
+}
+
 // Dış hat kopyaları mutlak konumda üst üste durur; ana metin en üstte çizilir.
 function OutlinedTitle({children,size,color}){
   const {ps}=usePlusStyle();
@@ -348,6 +387,8 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
     }catch(error){Alert.alert('Bağlantı paylaşılamadı',error.message);}
   }
   const buyDisabled=!!busy||!primaryPackage;
+  const videoStatus=busy==='video'?'Video bekleniyor…':!plus.adsAvailable?'Bu sürümde video kullanılamıyor':
+    rewardWait?`${duration(rewardWait)} sonra tekrar izle`:!plus.rewardReady?'Hazırlanıyor…':'1 video = 24 saat Plus';
   const titleSize=Math.round((wide?51:35)*u);
   const sidePadding={
     paddingLeft:insets.left+Math.round(18*u),
@@ -391,13 +432,16 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
     </View></>}
     <View style={ps.innerPanel}>
       <Fill stops={[['0','#164C63'],['1','#092C44']]} radius={12*u}/>
-       <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>{rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)}`:'1 video = 24 saat Plus'}</Text>
-       <Text style={ps.cardNote}>Bu cihazda en fazla 72 saat biriktir.</Text>
+      <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>Davet ve video ödülleri</Text>
+      <View style={ps.taskList}>
+        <RewardCard tone={INVITE_TONE} badge="Yakında" Icon={Users} title="Arkadaşını davet et" meta="Davetler henüz açık değil" disabled/>
+        <RewardCard tone={AD_TONE} badge="+24 saat Plus" Icon={Play} title="Ödüllü video izle" meta={videoStatus}
+          progress={Math.min(100,100*rewardRemaining/MAX_REWARD_MS)} progressLabel={rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)}`:undefined}
+          disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={plus.watchAd}/>
+      </View>
     </View>
     <View style={ps.cardFoot}>
-       <Button3D tone={TEAL_BTN} label={busy==='video'?'Video bekleniyor…':rewardWait?'Süre sınırına ulaştın':'Video izle · +24 saat'}
-         sub={!plus.adsAvailable?'Bu sürümde video kullanılamıyor':rewardWait?`${duration(rewardWait)} sonra tekrar izleyebilirsin`:undefined}
-         disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={plus.watchAd}/>
+      <Text style={ps.cardNote}>{rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)} · En fazla 72 saat`:'Bu cihazda en fazla 72 saat biriktir.'}</Text>
     </View>
   </GlowCard>;
 

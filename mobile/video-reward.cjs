@@ -7,4 +7,4 @@ function videoReward(until,now){
   return {remaining,wait,nextUntil:wait?null:Math.max(until,now)+DAY_MS};
 }
 
-module.exports={videoReward};
+module.exports={MAX_REWARD_MS,videoReward};
