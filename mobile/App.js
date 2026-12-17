@@ -2595,11 +2595,11 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     {Object.entries(policies).map(([id,doc])=><Button key={id} title={doc.title} onPress={()=>setPolicy(id)}/>)}
   </>;
   const feedbackBody=<View style={{gap:10}}>
-    <Text selectable style={ts.meta}>Alıcı: {SUPPORT}. Gönderimi e-posta uygulamanda tamamlayabilirsin.</Text>
+    <Text selectable style={ts.meta}>Alıcı: {SUPPORT}. Gönderirken kullanacağın uygulamayı seçebilirsin.</Text>
     <View style={ts.row}>{['Öneri','Hata','Beğeni'].map(kind=><Button key={kind} title={kind} selected={fbKind===kind} onPress={()=>setFbKind(kind)}/>)}</View>
     <TextInput style={[ts.input,{minHeight:86,textAlignVertical:'top'}]} multiline accessibilityLabel="Geri bildirim mesajı"
       placeholder="Görüşünü yaz" placeholderTextColor={tc.muted} value={fbText} onChangeText={setFbText} maxLength={400}/>
-    <Button title="E-postayı hazırla" icon={Mail} primary disabled={!fbText.trim()} onPress={()=>{
+    <Button title="Gönder" icon={Mail} primary disabled={!fbText.trim()} onPress={()=>{
       Keyboard.dismiss();
       composeSupport(fbKind,fbText.trim());
     }}/>

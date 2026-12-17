@@ -11,10 +11,10 @@ export async function runStartupPrompts(){
   started=true;
   const crash=previousCrash();
   if(crash){
-    if(await ask('Çökme raporunu paylaşmak ister misin?',`Önceki kullanımda teknik bir hata kaydedildi. PDF’lerin ve notların eklenmez. Raporu ${SUPPORT} adresine göndermeden önce inceleyebilirsin.`,'Paylaşma','E-postayı aç')){
+    if(await ask('Çökme raporunu paylaşmak ister misin?',`Önceki kullanımda teknik bir hata kaydedildi. PDF’lerin ve notların eklenmez. Raporu ${SUPPORT} adresine göndermeden önce inceleyebilirsin.`,'Paylaşma','Gönder')){
       if(await composeSupport('Çökme raporu',crash.body))crash.clear();
     }else crash.clear();
-    return; // Do not stack another dialog over the user's email composer.
+    return; // Do not stack another dialog over the user's share sheet or email composer.
   }
   if(__DEV__)return;
   try{
