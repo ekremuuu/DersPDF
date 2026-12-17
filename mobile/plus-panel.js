@@ -139,12 +139,15 @@ function makeStyles(u,wide,compact){
 // Gradyanlı yüzey: düz renk yerine SVG ile çizilir.
 function Fill({stops,radius=0}){
   const id='g'+useId().replace(/[^a-zA-Z0-9]/g,'');
-  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{borderRadius:radius,overflow:'hidden'}]}>
-    <Svg width="100%" height="100%">
-      <Defs><LinearGradient id={id} x1="0" y1="0" x2="0.6" y2="1">
+  const baseColor=stops[stops.length-1][1];
+  return <View pointerEvents="none" style={[StyleSheet.absoluteFill,{
+    borderRadius:radius,overflow:'hidden',backgroundColor:baseColor
+  }]}>
+    <Svg style={StyleSheet.absoluteFill} width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <Defs><LinearGradient id={id} x1="0%" y1="0%" x2="60%" y2="100%">
         {stops.map(([offset,color])=><Stop key={offset} offset={Number(offset)} stopColor={color}/>)}
       </LinearGradient></Defs>
-      <Rect width="100%" height="100%" fill={`url(#${id})`}/>
+      <Rect width={100} height={100} fill={`url(#${id})`}/>
     </Svg>
   </View>;
 }
