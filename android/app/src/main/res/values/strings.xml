@@ -1,6 +1,6 @@
 <resources>
   <string name="app_name">DersPDF</string>
   <!-- Keep this in sync with expo.version, which is the EAS Update runtime version. -->
-  <string name="expo_runtime_version" translatable="false">1.0.0</string>
+  <string name="expo_runtime_version" translatable="false">1.1.0</string>
   <string name="expo_splash_screen_resize_mode" translatable="false">contain</string>
 </resources>

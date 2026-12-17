@@ -345,7 +345,7 @@ function OutlinedTitle({children,size,color}){
   </View>;
 }
 
-export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}){
+export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,onLegal}){
   const insets=useSafeAreaInsets();
   const {width,height}=useWindowDimensions();
   const usableWidth=width-insets.left-insets.right;
@@ -538,6 +538,7 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme}
             <ChevronLeft size={Math.round(26*u)} color="#FFFFFF" strokeWidth={3.3}/>
           </Pressable>
           {compact&&<View accessibilityRole="header" style={{flex:1,alignItems:'center'}}><OutlinedTitle size={Math.round(27*u)} color="#FFD05F">DersPDF Plus</OutlinedTitle></View>}
+          <Pressable accessibilityRole="button" accessibilityLabel="Abonelik ve kullanım şartları" style={{marginLeft:'auto',minHeight:44,justifyContent:'center'}} onPress={onLegal}><Text style={ps.link}>Şartlar</Text></Pressable>
           {compact&&(__DEV__?<Pressable accessibilityRole="button" style={ps.devBtn} onPress={plus.togglePreview}><Text style={ps.ghostText}>{preview?'Önizlemeyi kapat':'Plus’ı önizle'}</Text></Pressable>:<View style={{width:44}}/>)}
         </View>
       </View>

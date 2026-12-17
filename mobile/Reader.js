@@ -1,3 +1,4 @@
+import {recordCrash} from './diagnostics';
 import React,{startTransition,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import { Alert, Animated, AppState, Linking, BackHandler, Easing, Keyboard, PanResponder, Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions, Vibration } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -575,6 +576,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
 
   function recoverWeb(reason='load'){
     if(leaving.current||webKey!==generation.current)return;
+    if(reason==='render-process'||reason==='web-content-process')recordCrash('PDF görüntüleme işlemi sonlandı',reason);
     const session=pdfSession.current;
     if(__DEV__)console.warn('PDF reader restarting',reason,session?.marked?'after first paint':'during open','lite',settingsRef.current?.readerLite||0);
     generation.current++;

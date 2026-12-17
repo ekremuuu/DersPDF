@@ -4,13 +4,13 @@
     "slug": "derspdf",
     "owner": "ekremus-team",
     "scheme": "derspdf",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "runtimeVersion": {
       "policy": "appVersion"
     },
     "updates": {
       "url": "https://u.expo.dev/474231c2-a51e-4510-811d-e94e384f04be",
-      "checkAutomatically": "ON_LOAD",
+      "checkAutomatically": "NEVER",
       "fallbackToCacheTimeout": 0
     },
     "platforms": [
