@@ -17,4 +17,9 @@ android/app/build/
 modules/*/android/build/
 android/local.properties
 android/app/debug.keystore
+*.keystore
+*.jks
+*.p12
+*.p8
+credentials.json
 /MicrosoftTeams-video (1).mp4

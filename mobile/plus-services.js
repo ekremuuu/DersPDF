@@ -13,7 +13,6 @@ const adUnit=Platform.OS==='ios'
 const origin=(process.env.EXPO_PUBLIC_DERSPDF_PLUS_URL||'').replace(/\/$/,'');
 const ACCESS_KEY='derspdf.plus.access';
 const REFRESH_KEY='derspdf.plus.refresh';
-export const ENTITLEMENT='derspdf_plus';
 
 export const purchaseAvailable=!!(canUseNative&&purchaseKey);
 export const rewardsAvailable=origin.startsWith('https://')||(__DEV__&&origin.startsWith('http://'));
@@ -22,7 +21,7 @@ export const adsAvailable=!!(canUseNative&&adUnit&&rewardsAvailable&&Constants.e
 export async function purchaseStore(){
   if(!purchaseAvailable)return null;
   const sdk=require('react-native-purchases').default;
-  if(!await sdk.isConfigured())sdk.configure({apiKey:purchaseKey});
+  if(!await sdk.isConfigured())sdk.configure({apiKey:purchaseKey,entitlementVerificationMode:sdk.ENTITLEMENT_VERIFICATION_MODE.INFORMATIONAL});
   return sdk;
 }
 

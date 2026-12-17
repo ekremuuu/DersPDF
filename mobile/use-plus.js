@@ -1,7 +1,8 @@
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { ENTITLEMENT, adsAvailable, clearRewardSession, playRewardedAd, purchaseAvailable, purchaseStore,
+import { storePlusStatus } from './store-entitlement.cjs';
+import { adsAvailable, clearRewardSession, playRewardedAd, purchaseAvailable, purchaseStore,
   readRewardSession, rewardRequest, rewardsAvailable, saveRewardSession } from './plus-services';
 
 const REWARD_CACHE='derspdf.plus.until';
@@ -28,7 +29,12 @@ export function usePlus(){
   const action=useRef(null);
   const refresh=useRef(null);
 
-  const updatePurchase=useCallback(info=>setStorePlus(!!info?.entitlements?.active?.[ENTITLEMENT]),[]);
+  const updatePurchase=useCallback(info=>{
+    const status=storePlusStatus(info);
+    setStorePlus(status==='active');
+    if(status==='unverified')setMessage('Plus satın alımı doğrulanamadı. İnternete bağlanıp satın alımlarını geri yüklemeyi dene.');
+    return status;
+  },[]);
 
   const refreshAccount=useCallback(()=>{
     if(refresh.current)return refresh.current;
@@ -137,14 +143,12 @@ export function usePlus(){
     purchase:pkg=>run('purchase',async()=>{
       if(!storeRef.current||!pkg)throw Error('Abonelik seçeneği şu anda hazır değil.');
       const {customerInfo}=await storeRef.current.purchasePackage(pkg);
-      updatePurchase(customerInfo);
-      if(!customerInfo.entitlements.active[ENTITLEMENT])setMessage('Mağaza onayı bekleniyor.');
+      if(updatePurchase(customerInfo)==='inactive')setMessage('Mağaza onayı bekleniyor.');
     }),
     restore:()=>run('restore',async()=>{
       if(!storeRef.current)throw Error('Mağazaya ulaşılamadı.');
       const info=await storeRef.current.restorePurchases();
-      updatePurchase(info);
-      if(!info.entitlements.active[ENTITLEMENT])setMessage('Bu mağaza hesabında bir Plus satın alımı bulunamadı.');
+      if(updatePurchase(info)==='inactive')setMessage('Bu mağaza hesabında bir Plus satın alımı bulunamadı.');
     }),
     sendCode:email=>run('sendCode',async()=>{
       await rewardRequest('/auth/send',{body:{email}});

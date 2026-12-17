@@ -60,7 +60,12 @@ jobs:
             -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
             -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a
+          ./gradlew :app:assembleRelease --no-daemon --build-cache -PderspdfTestApk=true -PreactNativeArchitectures=arm64-v8a
+          apk=app/build/outputs/apk/release/app-release.apk
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$build_tools/apksigner" verify "$apk"
+          "$build_tools/aapt" dump badging "$apk" > "$RUNNER_TEMP/derspdf-badging.txt"
+          grep -q "^package: name='app\.derspdf\.mobile\.preview'" "$RUNNER_TEMP/derspdf-badging.txt"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
