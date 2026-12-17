@@ -32,6 +32,7 @@ import { PlusThemeExample } from './plus-theme-example';
 import { usePlus } from './use-plus';
 import { composeSupport,SUPPORT } from './support';
 import {getExpoUpdates,runStartupPrompts} from './startup-prompts';
+import {useStoreReview} from './use-store-review';
 import {resolvePolicies} from './legal-content.cjs';
 import { countAnnotations, exportAnnotatedPdf, normalizeAnnotations } from './preview-model';
 import {
@@ -2092,6 +2093,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const activeDuriBreak=duriBreak?.startedAt>=todayStart?duriBreak:null;
   const recentSession=data.recentSessions[0];
   const latestToday=recentSession?.end>todayStart?recentSession:null;
+  useStoreReview(reader,latestToday,!!(form||setupOpen||tour||categoriesOpen||policy||photoSetup||optBook||shareBook));
 
   function getDuriPrompt(){
     if(!data.books.length){
@@ -2812,6 +2814,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     <AppVersionInfo/>
   </>;
   const feedbackBody=<View style={{gap:10}}>
+    <Text style={ts.bodyText}>DersPDF’yi öncelikle ders çalışmanı kolaylaştırmak için geliştiriyoruz. Görüşün bizim için çok değerli. Neyi daha iyi yapabileceğimizi senden duymak isteriz.</Text>
     <Text selectable style={ts.meta}>Alıcı: {SUPPORT}. Gönderirken kullanacağın uygulamayı seçebilirsin.</Text>
     <View style={ts.row}>{['Öneri','Hata','Beğeni'].map(kind=><Button key={kind} title={kind} selected={fbKind===kind} onPress={()=>setFbKind(kind)}/>)}</View>
     <TextInput style={[ts.input,{minHeight:86,textAlignVertical:'top'}]} multiline accessibilityLabel="Geri bildirim mesajı"

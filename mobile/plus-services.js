@@ -1,4 +1,5 @@
 import { isRunningInExpoGo } from 'expo';
+import { applicationId } from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
@@ -12,7 +13,8 @@ const adUnit=Platform.OS==='ios'
 
 export const purchaseAvailable=!!(canUseNative&&purchaseKey);
 export const salesAvailable=purchaseAvailable&&Constants.expoConfig?.extra?.derspdfPlusSales===true;
-const testAds=Constants.expoConfig?.extra?.derspdfTestAds===true;
+// GitHub test APKs share the main OTA channel. Trust the installed package over OTA settings.
+const testAds=applicationId==='app.derspdf.mobile.preview'||Constants.expoConfig?.extra?.derspdfTestAds===true;
 export const adsAvailable=!!(canUseNative&&(testAds||(!__DEV__&&adUnit&&Constants.expoConfig?.extra?.derspdfAds?.[Platform.OS])));
 
 export async function purchaseStore(){
@@ -45,6 +47,7 @@ export async function playRewardedAd(onEarned){
       settled=true;
       clearTimeout(timer);
       calls.forEach(remove=>remove());
+      video.destroy?.();
       if(reward)reward.then(()=>resolve(true),reject);
       else if(error)reject(error);
       else resolve(false);

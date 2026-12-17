@@ -12,11 +12,12 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ios-preview'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      IOS_PROFILE: ${{ github.ref == 'refs/heads/ios-preview' && 'ios-preview' || 'ios-main-internal' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +29,7 @@ jobs:
         shell: bash
         run: |
           test -n "$EXPO_TOKEN"
-          npx --yes eas-cli@28.5.0 build --platform ios --profile ios-main-internal \
+          npx --yes eas-cli@28.5.0 build --platform ios --profile "$IOS_PROFILE" \
             --non-interactive --wait --json > "$RUNNER_TEMP/ios-build.json"
           url=$(jq -er '.[0] | select(.status == "FINISHED") | .artifacts.buildUrl' "$RUNNER_TEMP/ios-build.json")
           curl --fail --location --retry 3 "$url" --output "$RUNNER_TEMP/DersPDF.ipa"

@@ -540,6 +540,15 @@ export function saveSettings(next) {
 
 export const saveDuriBreak = value => setPref('duriBreak', value);
 
+export function storeReviewDue(now) {
+  const last = getPref('storeReviewRequestedAt', 0);
+  if (now - last < 125 * 86400000) return false;
+  const days = db.getAllSync(`SELECT DISTINCT date(end / 1000, 'unixepoch', 'localtime') AS day
+    FROM sessions WHERE end BETWEEN ? AND ? AND end-start >= 300000 LIMIT 3`, last, now);
+  return days.length === 3;
+}
+export const markStoreReviewRequested = now => setPref('storeReviewRequestedAt', now);
+
 export function saveFeedback(kind, message) {
   const clean = (message || '').trim();
   if (!clean) return;
