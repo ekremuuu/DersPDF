@@ -110,7 +110,7 @@ export function usePlus(){
     }),
     watchAd:()=>run('video',async()=>{
       if(storePlus||!rewardReady)return;
-      if(videoReward(reward.until,Date.now()).wait)throw Error('Bir video daha izlemek için kalan Plus sürenin 48 saate düşmesini bekle.');
+      if(videoReward(reward.until,Date.now()).wait)throw Error('Bir video daha izlemek için kalan Plus sürenin 24 saate düşmesini bekle.');
       const earned=await playRewardedAd(async()=>{
         const next=completeVideo(reward,Date.now());
         if(!next)throw Error('Cihaz saatini kontrol et. Video ödülü eklenemedi.');

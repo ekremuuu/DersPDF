@@ -1,6 +1,6 @@
 # DersPDF Plus kurulumu
 
-Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Mobil uygulamada tamamlanan her iki ödüllü video, bu cihazda saklanan Plus süresine 24 saat ekler. İlk videonun ilerlemesi cihazda saklanır. Toplam kalan süre 72 saati aşamaz. Video ödülü için DersPDF sunucusu veya hesap gerekmez.
+Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Mobil uygulamada tamamlanan her iki ödüllü video, bu cihazda saklanan Plus süresine 24 saat ekler. İlk videonun ilerlemesi cihazda saklanır. Toplam kalan süre 48 saati aşamaz. Video ödülü için DersPDF sunucusu veya hesap gerekmez.
 
 ## Satın alma
 
@@ -12,7 +12,7 @@ Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Mobil uyg
 
 1. AdMob'da her platform için uygulama kimliği ve ödüllü reklam birimi oluştur. Native derleme ortamında `DERSPDF_ADMOB_ANDROID_APP_ID` / `DERSPDF_ADMOB_IOS_APP_ID` ve `EXPO_PUBLIC_DERSPDF_REWARDED_ANDROID` / `EXPO_PUBLIC_DERSPDF_REWARDED_IOS` değerlerini ayarla. Test derlemesinde AdMob test kimliklerini kullan. Sunucu tarafı reklam geri çağrısı gerekmez.
 2. `EXPO_PUBLIC_DERSPDF_INSTALL_URL` değişkenine herkese açık HTTPS kurulum adresi ekleyince Plus ekranında **Arkadaşına öner** düğmesi görünür.
-3. Cihazda videoyu tamamlamayı, erken kapatmayı, video bulunamamasını ve altı tamamlanan videoyla 72 saate ulaşmayı dene. Uygulamayı yeniden açıp hem ilk video ilerlemesini hem kalan süreyi kontrol et.
+3. Cihazda videoyu tamamlamayı, erken kapatmayı, video bulunamamasını ve dört tamamlanan videoyla 48 saate ulaşmayı dene. Uygulamayı yeniden açıp hem ilk video ilerlemesini hem kalan süreyi kontrol et.
 
 ## Arşiv: önceki sunuculu davet ve video ödülleri
 

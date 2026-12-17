@@ -440,7 +440,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
       </View>
     </View>
     <View style={ps.cardFoot}>
-      <Text style={ps.cardNote}>{rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)} · En fazla 72 saat`:'Bu cihazda en fazla 72 saat biriktir.'}</Text>
+      <Text style={ps.cardNote}>{rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)} · En fazla 48 saat`:'Bu cihazda en fazla 48 saat biriktir.'}</Text>
     </View>
   </GlowCard>;
 

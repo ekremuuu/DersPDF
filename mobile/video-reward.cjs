@@ -1,5 +1,5 @@
 const DAY_MS=24*60*60*1000;
-const MAX_REWARD_MS=3*DAY_MS;
+const MAX_REWARD_MS=2*DAY_MS;
 
 function videoReward(until,now){
   const remaining=Math.max(0,until-now);
