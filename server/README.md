@@ -1,6 +1,6 @@
 # DersPDF Plus kurulumu
 
-Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Doğrulanmış bir hesapta ücretsiz süre de kazanılır: her 3 kabul edilen davet davet edene 14 gün, her 5 tamamlanmış ödüllü video izleyene 7 gün ekler. Süreler üst üste biner. Ödül sayaçları her ödülden sonra sıfırlanır ve tekrar başlar.
+Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Mobil uygulamada her tamamlanan ödüllü video, bu cihazda saklanan Plus süresine 24 saat ekler. Toplam kalan süre 72 saati aşamaz. Video ödülü için DersPDF sunucusu veya hesap gerekmez.
 
 ## Satın alma
 
@@ -8,7 +8,15 @@ Plus, RevenueCat üzerinden aylık veya yıllık abonelikle açılır. Doğrulan
 2. RevenueCat’te ürünleri `derspdf_plus` yetkisine bağla. Etkin sunumun paketlerine **Monthly** ve **Annual** paketlerini ekle. Uygulama fiyatı ve dönemi mağazadan alır.
 3. Derleme ortamına `EXPO_PUBLIC_REVENUECAT_IOS_KEY` ve `EXPO_PUBLIC_REVENUECAT_ANDROID_KEY` değişkenlerine platforma ait herkese açık SDK anahtarlarını gir. Satın alım ve geri yüklemeyi mağaza test hesabıyla, yerel uygulama derlemesinde dene.
 
-## Davet ve video ödülleri
+## Mobil reklam ve bağlantı paylaşımı
+
+1. AdMob'da her platform için uygulama kimliği ve ödüllü reklam birimi oluştur. Native derleme ortamında `DERSPDF_ADMOB_ANDROID_APP_ID` / `DERSPDF_ADMOB_IOS_APP_ID` ve `EXPO_PUBLIC_DERSPDF_REWARDED_ANDROID` / `EXPO_PUBLIC_DERSPDF_REWARDED_IOS` değerlerini ayarla. Test derlemesinde AdMob test kimliklerini kullan. Sunucu tarafı reklam geri çağrısı gerekmez.
+2. `EXPO_PUBLIC_DERSPDF_INSTALL_URL` değişkenine herkese açık HTTPS kurulum adresi ekleyince Plus ekranında **Arkadaşına öner** düğmesi görünür.
+3. Cihazda videoyu tamamlamayı, erken kapatmayı, video bulunamamasını, ardışık üç ödülü ve uygulama yeniden açıldığında kalan süreyi kontrol et.
+
+## Arşiv: önceki sunuculu davet ve video ödülleri
+
+Aşağıdaki ayarlar depoda tutulan `server/plus.cjs` içindir. Mobil uygulama artık bu servisi çağırmaz.
 
 Testleri `node --test tests/plus.test.cjs` ile çalıştırabilirsin.
 

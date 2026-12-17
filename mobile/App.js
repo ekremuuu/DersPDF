@@ -1289,7 +1289,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
   </SafeAreaView>;
 }
 
-function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plus,themeLibrary,themeActions,pendingInvite,onInviteAccepted}){
+function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plus,themeLibrary,themeActions}){
   const {c:tc,dark,s:ts}=useTheme();
   const layout=useMemo(()=>tc===themes[theme]?LAYOUT_STYLES[theme]:makeLayout(tc),[tc,theme]);
 
@@ -1301,7 +1301,6 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const tourPanel=tour?.detail?tourStop.panel:null;
   const tourTargets=useRef(Object.fromEntries(DURI_TOUR.map(({id})=>[id,{current:null}]))).current;
   const openingTourPdf=useRef(false);
-  const shownInvite=useRef(null);
   const plusReturnTo=useRef('settings');
   const [subject,setSubject]=useState('Matematik'),[tag,setTag]=useState(''),[counts,setCounts]=useState(true);
   const [goalHours,setGoalHours]=useState('1'),[goalMins,setGoalMins]=useState('0'),[goalDays,setGoalDays]=useState(()=>makeWeekDays(60,false));
@@ -1470,9 +1469,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const showTour=!!tour&&!tour.detail&&!form&&!categoriesOpen&&!reader&&!setupOpen;
 
   useEffect(()=>{
-    if(data.onboarded&&data.settings?.duriTourVersion!==DURI_TOUR_VERSION&&!setupCovered&&!setupOpen&&!reader&&!form&&!tour&&
-      (!pendingInvite||shownInvite.current===pendingInvite))openTour(false);
-  },[data.onboarded,data.settings?.duriTourVersion,setupCovered,setupOpen,reader,form,tour,pendingInvite]);
+    if(data.onboarded&&data.settings?.duriTourVersion!==DURI_TOUR_VERSION&&!setupCovered&&!setupOpen&&!reader&&!form&&!tour)openTour(false);
+  },[data.onboarded,data.settings?.duriTourVersion,setupCovered,setupOpen,reader,form,tour]);
 
   useEffect(()=>{
     if(!showTour)return;
@@ -1505,12 +1503,6 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     });
     return ()=>handler.remove();
   },[form,goalTagEditorOpen,showTour,tour,policy]);
-
-  useEffect(()=>{
-    if(setupOpen||reader||form||tour||!pendingInvite||shownInvite.current===pendingInvite)return;
-    shownInvite.current=pendingInvite;
-    openPlusForm('plus');
-  },[setupOpen,reader,form,tour,pendingInvite]);
 
   function stage(nextAsset){
     setSetupOpen(false);
@@ -2513,7 +2505,6 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
         refresh(dashboard());
         setSetupOpen(false);
         if(!data.onboarded){
-          if(pendingInvite)shownInvite.current=pendingInvite;
           openPlusForm('plus',null);
         }
       }}/></>;
@@ -3140,7 +3131,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     </FloatingPanel>}
     {bookReceiver}
     {plusScreenOpen&&<PlusModal onClose={closePlusForm}>
-      {({close,dismiss})=><PlusScreen plus={plus} inviteCode={pendingInvite?.code} onInviteAccepted={onInviteAccepted}
+      {({close,dismiss})=><PlusScreen plus={plus}
         onBack={close} onLegal={()=>dismiss(()=>{setForm('settings');setPolicy('terms');})} onEditTheme={()=>dismiss(()=>setForm('plus-theme'))}/>}
     </PlusModal>}
     {form&&form!=='notebook'&&form!=='stuck'&&form!=='reviews'&&form!=='exams'&&form!=='recap'&&form!=='room'&&!plusScreenOpen&&<FloatingPanel key={form} title={form==='settings'?'Koçluk ayarları ve tema':form==='feedback'?'Geri bildirim':
@@ -3176,7 +3167,6 @@ export default function App(){
   const themeLibraryRef=useRef(themeLibrary);
   const appliedMode=useRef(theme);
   const [themeDraft,setThemeDraft]=useState(null);
-  const [pendingInvite,setPendingInvite]=useState(null);
   const plus=usePlus();
   useEffect(()=>{setOutfitPlus(plus.active);},[plus.active]);
   const selectedTheme=themeLibrary.profiles.find(profile=>profile.id===themeLibrary.activeId);
@@ -3193,18 +3183,6 @@ export default function App(){
   const transition=useRef(null);
   // Geçiş sürerken gelen en son tema isteği kuyruğa alınır; geçiş bitince uygulanır (son dokunuş kazanır).
   const pendingTheme=useRef(null),changeThemeRef=useRef(null);
-
-  useEffect(()=>{
-    let active=true;
-    const receiveInvite=url=>{
-      if(!active||!url)return;
-      const invite=Linking.parse(url).queryParams?.invite;
-      if(typeof invite==='string'&&/^[0-9A-F]{10}$/i.test(invite))setPendingInvite({code:invite.toUpperCase()});
-    };
-    Linking.getInitialURL().then(receiveInvite).catch(()=>{});
-    const subscription=Linking.addEventListener('url',event=>receiveInvite(event.url));
-    return ()=>{active=false;subscription.remove();};
-  },[]);
 
   function updateThemeLibrary(next){
     saveSettings({plusThemeLibrary:next});
@@ -3319,8 +3297,7 @@ export default function App(){
       <View ref={screen} collapsable={false} style={{flex:1,backgroundColor:colors.canvas}}>
         <SafeAreaProvider>
           <MemoHome theme={theme} readerColors={readerColors} onChangeTheme={changeTheme} onPreviewSplash={previewSplash} setupCovered={showSplash}
-            plus={plus} themeLibrary={themeLibrary} themeActions={themeActions} pendingInvite={pendingInvite}
-            onInviteAccepted={()=>setPendingInvite(null)}/>
+            plus={plus} themeLibrary={themeLibrary} themeActions={themeActions}/>
         </SafeAreaProvider>
       </View>
       {snapshot&&<Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

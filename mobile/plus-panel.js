@@ -1,9 +1,8 @@
 import React,{createContext,useCallback,useContext,useEffect,useId,useMemo,useRef,useState} from 'react';
-import { AccessibilityInfo, Alert, Animated, Easing, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
-import * as Linking from 'expo-linking';
+import { AccessibilityInfo, Alert, Animated, Easing, Pressable, Share, StatusBar, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Svg,{Circle,Defs,LinearGradient,Path,RadialGradient,Rect,Stop} from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BookOpen, Check, ChevronLeft, ChevronRight, Gift, GraduationCap, Lock, NotebookPen, Pencil, Play, Plus, Sparkles, Star, Trash2, Users } from 'lucide-react-native';
+import { BookOpen, Check, ChevronLeft, ChevronRight, Gift, GraduationCap, Lock, NotebookPen, Pencil, Play, Plus, Share2, Sparkles, Star, Trash2 } from 'lucide-react-native';
 import { Button, EntryMotion, themes, useTheme } from './ui';
 import { VisualColorPicker } from './reader-widgets';
 import { PlusDuriStage } from './plus-duri-stage';
@@ -11,6 +10,11 @@ import { PlusFeaturePreview } from './plus-feature-preview';
 import { PLUS_FEATURES } from './plus-features';
 
 const installUrl=process.env.EXPO_PUBLIC_DERSPDF_INSTALL_URL;
+const canShareApp=installUrl?.startsWith('https://');
+function duration(ms){
+  const minutes=Math.ceil(ms/60000),hours=Math.floor(minutes/60);
+  return [hours&&`${hours} sa.`,minutes%60&&`${minutes%60} dk.`].filter(Boolean).join(' ');
+}
 
 export function PlusHomeShortcut({onPress}){
   const {c,s}=useTheme();
@@ -43,8 +47,6 @@ const MUTED_BTN={stops:[['0','#C4B5FD'],['1','#6D5BC7']],lip:'#41347F',glow:'#A7
 const GREEN_BTN={stops:[['0','#D1FAE5'],['1','#10B981']],lip:'#065F46',glow:'#34D399',text:'#052E2B'};
 const GOLD_MEDAL=[['0','#FFF7C2'],['0.5','#FFC83D'],['1','#B7791F']];
 const MINT_MEDAL=[['0','#D1FAF5'],['0.5','#5EEAD4'],['1','#0F766E']];
-const INVITE_TONE={rim:'#73DDDA',glow:'#48BDCB',badge:[['0','#FFF3A3'],['1','#F8AD38']],icon:[['0','#8DEBFF'],['1','#3561CB']],bar:[['0','#C7F9FA'],['1','#24C2C4']]};
-const AD_TONE={rim:'#68C8D5',glow:'#3AB4CE',badge:[['0','#FFD9AE'],['1','#F29139']],icon:[['0','#FFB079'],['1','#D63569']],bar:[['0','#FFE6AB'],['1','#F39D48']]};
 const CORNERS=[{top:6,left:6},{top:6,right:6},{bottom:6,left:6},{bottom:6,right:6}];
 const DOODLES=[
   {Icon:BookOpen,color:'#E4A4FF',style:{top:'12%',left:'6%',transform:[{rotate:'-17deg'}]}},
@@ -57,8 +59,6 @@ const CONFETTI=[
   {top:'60%',left:'16%',c:'#7DD3FC',r:'45deg'},{top:'68%',left:'82%',c:'#FDE68A',r:'-10deg'},
   {top:'32%',left:'6%',c:'#F9A8D4',r:'70deg'},{top:'42%',left:'92%',c:'#86EFAC',r:'15deg'},
 ];
-const DAY_MS=86400000;
-const ORIENTATIONS=['portrait','portrait-upside-down','landscape-left','landscape-right'];
 const RAYS=Array.from({length:14},(_,i)=>{
   const a=i*Math.PI/7;
   return `M200 200L${200+480*Math.cos(a)} ${200+480*Math.sin(a)}L${200+480*Math.cos(a+.18)} ${200+480*Math.sin(a+.18)}Z`;
@@ -109,19 +109,6 @@ function makeStyles(u,wide,compact){
     tile:{flex:1,minWidth:0,minHeight:n(75),borderRadius:n(12),paddingHorizontal:n(4),paddingVertical:n(6),alignItems:'center',justifyContent:'center',gap:n(3),borderWidth:1.5,borderBottomWidth:4,borderColor:'#E8B96C',borderBottomColor:'#6A3518',backgroundColor:'#8A4D23'},
     tileIcon:{width:n(44),height:n(38),alignItems:'center',justifyContent:'center'},
     tileText:{color:'#FFF4DA',fontWeight:'900',fontSize:n(12.5),lineHeight:n(15),textAlign:'center'},
-    taskList:{gap:n(20),paddingTop:n(10)},
-    task:{minHeight:n(compact?74:108),borderRadius:n(13),borderWidth:2,borderBottomWidth:4,paddingHorizontal:n(10),paddingTop:n(16),paddingBottom:n(9),gap:n(7),justifyContent:'center',backgroundColor:'#0C3549',shadowOpacity:0.36,shadowRadius:n(8),shadowOffset:{width:0,height:n(2)},elevation:3},
-    taskBadgeWrap:{position:'absolute',top:n(-11),left:0,right:0,alignItems:'center',zIndex:3},
-    taskBadge:{paddingHorizontal:n(10),height:n(21),maxWidth:'90%',borderRadius:n(11),justifyContent:'center',overflow:'hidden',borderWidth:1.5,borderColor:'#FFFFFF'},
-    taskBadgeText:{color:'#2B1400',fontWeight:'900',fontSize:n(10),letterSpacing:0.3},
-    taskSparkle:{top:n(8),right:n(8)},
-    taskRow:{flexDirection:'row',alignItems:'center',gap:n(10),paddingRight:n(14)},
-    taskIcon:{width:n(44),height:n(44),borderRadius:n(14),alignItems:'center',justifyContent:'center',overflow:'hidden',borderWidth:1.5,borderColor:'rgba(255,255,255,0.6)'},
-    taskTitle:{color:'#FFFFFF',fontWeight:'900',fontSize:n(14),lineHeight:n(17),letterSpacing:0.15,textShadowColor:'#071A31',textShadowOffset:{width:0,height:1},textShadowRadius:2},
-    taskMeta:{color:'#BDECF1',fontWeight:'800',fontSize:n(12),marginTop:2},
-    track:{height:n(10),borderRadius:n(6),backgroundColor:'#041A2A',borderWidth:1,borderColor:'#4C8B9E',overflow:'hidden'},
-    fillWrap:{height:'100%',borderRadius:n(6),overflow:'hidden',minWidth:6},
-    fillShine:{position:'absolute',top:2,left:3,right:3,height:3,borderRadius:2,backgroundColor:'rgba(255,255,255,0.6)'},
     cardFoot:{gap:n(6),alignItems:'stretch',marginTop:'auto'},
     btn:{minHeight:44,borderRadius:n(12),borderWidth:1.5,borderColor:'rgba(255,255,255,0.72)',borderBottomWidth:4,paddingVertical:n(8),paddingHorizontal:n(8),alignItems:'center',justifyContent:'center',overflow:'hidden'},
     btnShine:{position:'absolute',top:0,left:0,right:0,height:'45%',backgroundColor:'rgba(255,255,255,0.28)'},
@@ -134,17 +121,6 @@ function makeStyles(u,wide,compact){
     message:{color:'#FFFFFF',fontWeight:'700',fontSize:n(11),textAlign:'center',paddingHorizontal:n(8)},
     devBtn:{alignSelf:'center',paddingVertical:n(6),paddingHorizontal:n(12),marginTop:n(4),borderRadius:999,borderWidth:1,borderColor:'rgba(255,255,255,0.3)',backgroundColor:'#392567'},
     ghostText:{color:'#FFFFFF',fontWeight:'800',fontSize:n(12)},
-    modalWrap:{flex:1,justifyContent:wide?'center':'flex-end',alignItems:'center',paddingHorizontal:wide?20:0},
-    scrim:{...StyleSheet.absoluteFillObject,backgroundColor:'rgba(8,6,36,0.6)'},
-    sheetScroll:{flexGrow:0,flexShrink:1},
-    sheetDark:{width:'100%',maxWidth:500,backgroundColor:'#251A48',borderRadius:26,padding:18,gap:12,maxHeight:'88%',borderWidth:1.5,borderColor:'#F2C875'},
-    sheetTitleDark:{color:'#FFD783',fontWeight:'900',fontSize:22},
-    sheetText:{color:'#E0DBFF',fontWeight:'600',fontSize:13,lineHeight:18},
-    input:{backgroundColor:'#FFFFFF',borderRadius:12,paddingHorizontal:12,paddingVertical:10,color:'#1F1B24',fontSize:15,minWidth:0},
-    inline:{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'},
-    smallBtn:{backgroundColor:'#FFC83D',borderRadius:12,paddingHorizontal:14,paddingVertical:11,borderBottomWidth:3,borderBottomColor:'#B45309'},
-    smallBtnText:{color:'#2B1D00',fontWeight:'900',fontSize:13},
-    ghostBtn:{paddingHorizontal:12,paddingVertical:10,borderRadius:12,borderWidth:1,borderColor:'rgba(255,255,255,0.3)',alignItems:'center'},
   });
 }
 
@@ -299,38 +275,6 @@ function Button3D({tone,label,sub,onPress,disabled,dimWhenDisabled=true,accessib
   </Pressable>;
 }
 
-function TaskCard({tone,badge,Icon,title,meta,count,target,label,disabled,onPress}){
-  const {ps,u}=usePlusStyle();
-  const done=Math.min(count,target);
-  const pct=target>0?Math.min(100,Math.round(100*done/target)):0;
-  return <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${meta}, ${badge}`} disabled={disabled} onPress={onPress}
-    style={({pressed})=>[ps.task,{borderColor:tone.rim,shadowColor:tone.glow},pressed&&!disabled&&ps.pressed,disabled&&ps.dim]}>
-    <Fill stops={[['0','#25647C'],['0.55','#154B66'],['1','#12364F']]} radius={10*u}/>
-    <View style={ps.taskBadgeWrap} pointerEvents="none">
-      <View style={ps.taskBadge}>
-        <Fill stops={tone.badge} radius={10}/>
-        <Text style={ps.taskBadgeText} numberOfLines={1} adjustsFontSizeToFit>{badge}</Text>
-      </View>
-    </View>
-    <Sparkle size={13} style={ps.taskSparkle}/>
-    <View style={ps.taskRow}>
-      <View style={ps.taskIcon}>
-        <Fill stops={tone.icon} radius={13}/>
-        <Icon size={26*u} color="#FFFFFF" fill="#FFFFFF44" strokeWidth={2}/>
-      </View>
-      <View style={ps.flex}>
-        <Text style={ps.taskTitle} numberOfLines={2} adjustsFontSizeToFit>{title}</Text>
-        <Text style={ps.taskMeta} numberOfLines={1} adjustsFontSizeToFit>{meta}</Text>
-      </View>
-    </View>
-    <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:target,now:done}} style={ps.track}>
-      {pct>0&&<View style={[ps.fillWrap,{width:`${pct}%`}]}>
-        <Fill stops={tone.bar} radius={6}/>
-        <View pointerEvents="none" style={ps.fillShine}/>
-      </View>}
-    </View>
-  </Pressable>;
-}
 
 // Dış hat kopyaları mutlak konumda üst üste durur; ana metin en üstte çizilir.
 function OutlinedTitle({children,size,color}){
@@ -345,7 +289,7 @@ function OutlinedTitle({children,size,color}){
   </View>;
 }
 
-export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,onLegal}){
+export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
   const insets=useSafeAreaInsets();
   const {width,height}=useWindowDimensions();
   const usableWidth=width-insets.left-insets.right;
@@ -357,14 +301,7 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
     Math.min(1.18,usableWidth/1080,usableHeight/700);
   const ps=useMemo(()=>makeStyles(u,wide,compact),[u,wide,compact]);
   const ctx=useMemo(()=>({ps,u}),[ps,u]);
-  const {account,busy,message,packages,storePlus,rewardActive,rewardUntil,preview}=plus;
-  const inviteDays=account?.inviteRewardDays??14, adDays=account?.adRewardDays??7;
-  const inviteNeeded=account?.invitesNeeded??3, adsNeeded=account?.adsNeeded??5;
-  const [showAccount,setShowAccount]=useState(false);
-  const [email,setEmail]=useState('');
-  const [sent,setSent]=useState(false);
-  const [otp,setOtp]=useState('');
-  const [friendCode,setFriendCode]=useState(inviteCode||'');
+  const {busy,message,packages,storePlus,rewardRemaining,rewardWait,preview}=plus;
   const [duriVisit,setDuriVisit]=useState(null);
   const [openingFeature,setOpeningFeature]=useState(null);
   const [feature,setFeature]=useState(null);
@@ -387,14 +324,6 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
       setFeature(item);
     },245);
   }
-  function cancelFeatureOpening(){
-    if(featureTimer.current===null)return;
-    clearTimeout(featureTimer.current);
-    featureTimer.current=null;
-    setOpeningFeature(null);
-  }
-
-  useEffect(()=>{if(inviteCode){setFriendCode(inviteCode);setShowAccount(true);}},[inviteCode]);
 
   const monthly=packages.find(pkg=>pkg.packageType==='MONTHLY');
   const annual=packages.find(pkg=>pkg.packageType==='ANNUAL');
@@ -413,19 +342,12 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
   </View>;
   const columns=compact?3:2;
   const tileRows=Array.from({length:Math.ceil(PLUS_FEATURES.length/columns)},(_,i)=>PLUS_FEATURES.slice(i*columns,i*columns+columns));
-  const openAccount=()=>{cancelFeatureOpening();Keyboard.dismiss();setShowAccount(true);};
-
-  async function shareInvite(){
+  async function shareApp(){
     try{
-      const link=Linking.createURL('plus',{queryParams:{invite:account.inviteCode}});
-      const install=installUrl?.startsWith('https://')?`\nDersPDF’yi indir: ${installUrl}`:'';
-      await Share.share({message:`DersPDF’de birlikte çalışalım. Davet kodum ${account.inviteCode}\n${link}${install}`});
-    }catch(error){Alert.alert('Davet paylaşılamadı',error.message);}
+      await Share.share({message:`DersPDF’de birlikte çalışalım.\n${installUrl}`});
+    }catch(error){Alert.alert('Bağlantı paylaşılamadı',error.message);}
   }
-  const invitePress=()=>{if(account)shareInvite();else openAccount();};
-  const videoPress=()=>{if(!account)openAccount();else if(plus.adsAvailable)plus.watchAd();};
   const buyDisabled=!!busy||!primaryPackage;
-  const inviteValid=/^[0-9A-F]{10}$/.test(friendCode);
   const titleSize=Math.round((wide?51:35)*u);
   const sidePadding={
     paddingLeft:insets.left+Math.round(18*u),
@@ -469,32 +391,24 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
     </View></>}
     <View style={ps.innerPanel}>
       <Fill stops={[['0','#164C63'],['1','#092C44']]} radius={12*u}/>
-      <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>Davet ve video ödülleri</Text>
-      <View style={ps.taskList}>
-        <TaskCard tone={INVITE_TONE} badge={`+${inviteDays} gün Plus`} Icon={Users} title="Arkadaşını davet et"
-          label="Arkadaşını davet et" meta={`${Math.min(account?.invitesProgress||0,inviteNeeded)}/${inviteNeeded} kişi`}
-          count={account?.invitesProgress||0} target={inviteNeeded} disabled={!!busy} onPress={invitePress}/>
-        <TaskCard tone={AD_TONE} badge={`+${adDays} gün Plus`} Icon={Play} title="Ödüllü video izle"
-          label="Ödüllü video izle" meta={`${Math.min(account?.adsProgress||0,adsNeeded)}/${adsNeeded} video`}
-          count={account?.adsProgress||0} target={adsNeeded} disabled={!!busy||(!!account&&!plus.adsAvailable)} onPress={videoPress}/>
-      </View>
+       <Text style={[ps.innerHead,{color:'#BDEFF1'}]}>{rewardRemaining?`Kalan Plus: ${duration(rewardRemaining)}`:'1 video = 24 saat Plus'}</Text>
+       <Text style={ps.cardNote}>Bu cihazda en fazla 72 saat biriktir.</Text>
     </View>
     <View style={ps.cardFoot}>
-      {rewardActive&&<Text style={ps.cardNote} numberOfLines={1} adjustsFontSizeToFit>Ücretsiz Plus’ın {Math.max(1,Math.ceil((rewardUntil-Date.now())/DAY_MS))} gün kaldı</Text>}
-      <Button3D tone={TEAL_BTN} label="Ödülleri gör" disabled={!!busy} onPress={openAccount}
-        sub={!plus.rewardsAvailable?'Ödüller servis bağlandığında açılacak':undefined}/>
-      {plus.rewardsAvailable&&!plus.adsAvailable&&<Text style={ps.cardNote}>Ödüllü video şu anda kullanılamıyor.</Text>}
+       <Button3D tone={TEAL_BTN} label={busy==='video'?'Video bekleniyor…':rewardWait?'Süre sınırına ulaştın':'Video izle · +24 saat'}
+         sub={!plus.adsAvailable?'Bu sürümde video kullanılamıyor':rewardWait?`${duration(rewardWait)} sonra tekrar izleyebilirsin`:undefined}
+         disabled={!!busy||!plus.adsAvailable||!plus.rewardReady||rewardWait>0} onPress={plus.watchAd}/>
     </View>
   </GlowCard>;
 
   const center=<View style={ps.center}>
-    <StageDecorations active={motion&&!feature&&!showAccount}/>
+     <StageDecorations active={motion&&!feature}/>
     {(!compact||usableHeight>540)&&<View style={ps.bubble}>
       <Text style={ps.bubbleText} numberOfLines={1} adjustsFontSizeToFit>Merhaba, ben Duri.</Text>
       <View style={ps.bubbleTail}/>
     </View>}
     <PlusDuriStage size={Math.round(compact?Math.min(landscape?170:150,usableHeight*(landscape?.35:.15)):300*u)} wide={wide} hasRewards={!storePlus}
-      paused={showAccount||!!feature||!!openingFeature} pointing={!!openingFeature} onVisit={setDuriVisit}/>
+       paused={!!feature||!!openingFeature} pointing={!!openingFeature} onVisit={setDuriVisit}/>
     {(!compact||landscape)&&<View style={ps.ribbon}>
       <View pointerEvents="none" style={[ps.ribbonTail,{left:-11}]}/>
       <View pointerEvents="none" style={[ps.ribbonTail,{right:-11}]}/>
@@ -536,7 +450,8 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
             <Fill stops={[['0','#6174BA'],['1','#303468']]} radius={10*u}/>
             <ChevronLeft size={Math.round(26*u)} color="#FFFFFF" strokeWidth={3.3}/>
           </Pressable>
-          {compact&&<View accessibilityRole="header" style={{flex:1,alignItems:'center'}}><OutlinedTitle size={Math.round(27*u)} color="#FFD05F">DersPDF Plus</OutlinedTitle></View>}
+           {compact&&<View accessibilityRole="header" style={{flex:1,alignItems:'center'}}><OutlinedTitle size={Math.round(27*u)} color="#FFD05F">DersPDF Plus</OutlinedTitle></View>}
+           {canShareApp&&<Pressable accessibilityRole="button" accessibilityLabel="Arkadaşına öner" style={{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'}} onPress={shareApp}><Share2 size={19} color="#FFFFFF"/></Pressable>}
           <Pressable accessibilityRole="button" accessibilityLabel="Abonelik ve kullanım şartları" style={{marginLeft:'auto',minHeight:44,justifyContent:'center'}} onPress={onLegal}><Text style={ps.link}>Şartlar</Text></Pressable>
           {compact&&(__DEV__?<Pressable accessibilityRole="button" style={ps.devBtn} onPress={plus.togglePreview}><Text style={ps.ghostText}>{preview?'Önizlemeyi kapat':'Plus’ı önizle'}</Text></Pressable>:<View style={{width:44}}/>)}
         </View>
@@ -573,58 +488,6 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
 
       {feature&&<PlusFeaturePreview key={feature.id} item={feature} motion={motion} accent={TILE_COLOR[feature.id][0]}
         onClose={()=>setFeature(null)}/>}
-      <Modal visible={showAccount} transparent animationType="fade" statusBarTranslucent supportedOrientations={ORIENTATIONS} onRequestClose={()=>setShowAccount(false)}>
-        <KeyboardAvoidingView behavior={Platform.OS==='ios'?'padding':undefined} style={ps.modalWrap}>
-          <Pressable style={ps.scrim} accessibilityLabel="Kapat" onPress={()=>setShowAccount(false)}/>
-          <View style={[ps.sheetDark,!wide&&{paddingBottom:insets.bottom+16}]}>
-            <Text accessibilityRole="header" style={ps.sheetTitleDark}>Ödül takibi</Text>
-            <ScrollView keyboardShouldPersistTaps="handled" style={ps.sheetScroll} contentContainerStyle={{gap:12}}>
-            {!plus.rewardsAvailable&&<Text style={ps.sheetText}>Davetler ve videolar, ödül servisi bağlandığında açılacak.</Text>}
-            {plus.rewardsAvailable&&!!account&&<>
-              <Text style={ps.sheetText}>Davet kodun: {account.inviteCode}</Text>
-              {!account.inviteAccepted&&<View style={ps.inline}>
-                <TextInput style={[ps.input,ps.flex]} value={friendCode} onChangeText={value=>setFriendCode(value.toUpperCase())}
-                  accessibilityLabel="Arkadaşının davet kodu" placeholder="Arkadaşının kodu" placeholderTextColor="#8B83B5"
-                  autoCapitalize="characters" autoCorrect={false} maxLength={10}/>
-                <Pressable accessibilityRole="button" disabled={!!busy||!inviteValid} onPress={async()=>{
-                  Keyboard.dismiss();
-                  if(await plus.acceptInvite(friendCode)){setFriendCode('');onInviteAccepted?.();}
-                }} style={[ps.smallBtn,(!!busy||!inviteValid)&&ps.dim]}><Text style={ps.smallBtnText}>Kabul et</Text></Pressable>
-              </View>}
-              <View style={ps.inline}>
-                <Pressable accessibilityRole="button" disabled={!!busy} onPress={shareInvite} style={ps.smallBtn}><Text style={ps.smallBtnText}>Davet gönder</Text></Pressable>
-                {plus.adsAvailable&&<Pressable accessibilityRole="button" disabled={!!busy} onPress={plus.watchAd} style={ps.smallBtn}><Text style={ps.smallBtnText}>Video izle</Text></Pressable>}
-                <Pressable accessibilityRole="button" disabled={!!busy} onPress={plus.refreshRewards} style={ps.ghostBtn}><Text style={ps.ghostText}>İlerlemeyi yenile</Text></Pressable>
-                <Pressable accessibilityRole="button" disabled={!!busy} onPress={plus.signOut} style={ps.ghostBtn}><Text style={ps.ghostText}>Hesaptan çık</Text></Pressable>
-              </View>
-            </>}
-            {plus.rewardsAvailable&&!account&&<>
-              <Text style={ps.sheetText}>Davet ve video ilerlemeni saklamak için e-postanı doğrula.</Text>
-              <TextInput style={ps.input} value={email} onChangeText={value=>{setEmail(value);setSent(false);}}
-                autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="emailAddress"
-                placeholder="E-posta" accessibilityLabel="E-posta" placeholderTextColor="#8B83B5" maxLength={254}/>
-              {sent?<>
-                <View style={ps.inline}>
-                  <TextInput style={[ps.input,ps.flex]} value={otp} onChangeText={value=>setOtp(value.replace(/\D/g,''))}
-                    textContentType="oneTimeCode" keyboardType="number-pad" placeholder="E-postadaki kod" accessibilityLabel="Doğrulama kodu"
-                    placeholderTextColor="#8B83B5" maxLength={8}/>
-                  <Pressable accessibilityRole="button" disabled={!!busy||otp.length<6} onPress={()=>{Keyboard.dismiss();plus.signIn(email.trim(),otp);}}
-                    style={[ps.smallBtn,(!!busy||otp.length<6)&&ps.dim]}><Text style={ps.smallBtnText}>Doğrula</Text></Pressable>
-                </View>
-                <Pressable accessibilityRole="button" disabled={!!busy} onPress={()=>plus.sendCode(email.trim())} style={ps.ghostBtn}>
-                  <Text style={ps.ghostText}>Kodu yeniden gönder</Text>
-                </Pressable>
-              </>:<Pressable accessibilityRole="button" disabled={!!busy||!email.includes('@')} onPress={async()=>{
-                Keyboard.dismiss();
-                if(await plus.sendCode(email.trim()))setSent(true);
-              }} style={[ps.smallBtn,(!!busy||!email.includes('@'))&&ps.dim,{alignSelf:'flex-start'}]}><Text style={ps.smallBtnText}>Kod gönder</Text></Pressable>}
-            </>}
-            {!!message&&<Text style={ps.sheetText} accessibilityLiveRegion="polite">{message}</Text>}
-            </ScrollView>
-            <Pressable accessibilityRole="button" onPress={()=>setShowAccount(false)} style={ps.ghostBtn}><Text style={ps.ghostText}>Kapat</Text></Pressable>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
     </View>
   </PlusStyleCtx.Provider>;
 }

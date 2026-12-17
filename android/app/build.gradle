@@ -90,6 +90,7 @@ android {
     namespace 'app.derspdf.mobile'
     defaultConfig {
         applicationId 'app.derspdf.mobile'
+        manifestPlaceholders['derspdfAdMobAppId'] = System.getenv('DERSPDF_ADMOB_ANDROID_APP_ID') ?: 'ca-app-pub-3940256099942544~3347511713'
         if (org.gradle.internal.os.OperatingSystem.current().isWindows()) {
             // Hash long React Native codegen paths before Ninja hits MAX_PATH.
             externalNativeBuild {

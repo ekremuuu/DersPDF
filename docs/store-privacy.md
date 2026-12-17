@@ -6,13 +6,13 @@
 
 - Veri sorumlusunun mağazadaki **gerçek adı/ticari unvanı, tebligat adresi**, destek e-postası ve gerekiyorsa temsilcisini KVKK metnine ekleyin. Fiili saklama/silme sürelerini, hizmet sağlayıcı ülkelerini ve KVKK m.9 aktarım mekanizmalarını sözleşmelere göre doğrulayın. Aydınlatma metni açık rıza veya aktarım sözleşmesi değildir.
 - **Apple:** App Store Connect → App Privacy alanına gizlilik URL’sini, abonelik açıklamasına kullanım şartları/EULA bağlantısını ekleyin. App Privacy cevaplarını aşağıdaki üretim yapılandırmasına göre doldurun; TestFlight’ta geri yükleme, iki metne erişim ve e-posta akışlarını kontrol edin.
-- **Google Play:** App content → Privacy policy, Data safety, hedef kitle ve reklam beyanlarını doldurun. Hesap oluşturma sunuluyorsa mağazaya çalışan bir web hesap silme yolu sağlayın. Her iki platformda uygulama içinde hesap silme akışını doğrulamadan ödül hesabıyla yayına çıkmayın. Salt destek e-postası sunmak Apple’ın uygulama içi hesap silme şartını tek başına karşılamaz.
+- **Google Play:** App content → Privacy policy, Data safety, hedef kitle ve reklam beyanlarını doldurun. Bu sürüm DersPDF hesabı oluşturmuyor; ileride hesap eklenirse mağazaların hesap silme şartlarını uygulayın.
 
 | Akış | Üretimde kontrol edilecek veri / alıcı |
 |---|---|
 | Yerel kitaplık ve arama | Cihazdan çıkmayan arşiv, not ve arama metinlerini sunucuda toplanıyor diye işaretlemeyin. Paylaşımda seçilen dosya ve gerçek aktarım sunucusunu ayrıca değerlendirin. |
 | Destek / çökmeler | Kullanıcı gönderirse e-posta, mesaj veya tanılama özeti destek gelen kutusuna ulaşır. İsteğe bağlı olmasını genel bir beyan muafiyeti saymayın. |
-| Plus ve ödül hesabı | Supabase e-posta/doğrulama; servis kullanıcı kimliği, davet ve ödül geçmişi; mağaza/RevenueCat satın alma geçmişi, uygulama kullanıcı kimliği. |
+| Plus ve video ödülü | Mağaza/RevenueCat satın alma geçmişi ve uygulama kullanıcı kimliği. Video ödülünün bitiş zamanı yerelde saklanır; DersPDF hesabı oluşturulmaz. |
 | AdMob | Üretim SDK sürümü, reklam ve cihaz kimlikleri, IP, tanılama ve etkileşim; gerekiyorsa rıza, ATT, çocuk/aile politikaları ve reklam bildirme. Kişiselleştirilmemiş reklam tek başına “veri toplanmıyor” anlamına gelmez. |
 | EAS Update | Güncelleme kontrolü, platform/sürüm ve bağlantı verileri. Yeni onay davranışı native **1.1.0** derlemesinden itibaren geçerlidir. |
 
