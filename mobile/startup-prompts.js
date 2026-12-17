@@ -1,5 +1,4 @@
 import {Alert,AppState} from 'react-native';
-import * as Updates from 'expo-updates';
 import {previousCrash} from './diagnostics';
 import {composeSupport,SUPPORT} from './support';
 
@@ -17,12 +16,15 @@ export async function runStartupPrompts(){
     }else crash.clear();
     return; // Do not stack another dialog over the user's email composer.
   }
-  if(__DEV__||!Updates.isEnabled)return;
+  if(__DEV__)return;
   try{
+    // Expo Go and older native builds can load this bundle without ExpoUpdates.
+    const Updates=require('expo-updates');
+    if(!Updates.isEnabled)return;
     const result=await Updates.checkForUpdateAsync();
     if((!result.isAvailable&&!result.isRollBackToEmbedded)||AppState.currentState!=='active')return;
     if(!await ask('DersPDF güncellensin mi?','Yeni sürümü şimdi indirebilirsin. Çalışman bölünmez; güncelleme bir sonraki açılışta kullanılır.','Şimdi değil','Güncelle'))return;
     try{await Updates.fetchUpdateAsync();}catch{Alert.alert('Güncelleme indirilemedi','Mevcut sürümü kullanmaya devam edebilirsin.');return;}
     Alert.alert('Güncelleme hazır','DersPDF’yi bir sonraki açışında yeni sürüm kullanılacak.');
-  }catch{ /* An offline availability check must not interrupt study. */ }
+  }catch{ /* A missing native module or offline check must not interrupt study. */ }
 }
