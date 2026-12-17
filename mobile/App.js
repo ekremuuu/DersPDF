@@ -55,7 +55,8 @@ import {
   Search, Mail, Share2, Sparkles, Star, Sun, Tag, Target, Trash2, TrendingUp, Upload, X
 } from 'lucide-react-native';
 
-const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce'];
+const CORE_SUBJECTS=['Matematik','Türkçe'];
+const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce','Geometri','Felsefe','Din Kültürü','Almanca'];
 const LIBRARY_SORTS=[
   ['recent','Son açılan',Clock3],
   ['newest','Yeni eklenen',CalendarDays],
@@ -65,13 +66,45 @@ const LIBRARY_SORTS=[
 ];
 const libraryNameOrder=new Intl.Collator('tr',{numeric:true,sensitivity:'base'});
 const STUDY_PATHS=[
-  {id:'primary',label:'İlkokul',icon:PenLine,grades:[1,2,3,4],subjects:['Türkçe','Matematik','Hayat Bilgisi','Fen Bilimleri','İngilizce']},
-  {id:'middle',label:'Ortaokul',icon:LibraryBig,grades:[5,6,7,8],subjects:['Matematik','Türkçe','Fen Bilimleri','Sosyal Bilgiler','İngilizce']},
-  {id:'high',label:'Lise',icon:Layers,grades:[9,10,11,12],subjects:PRESET_SUBJECTS},
-  {id:'university',label:'Üniversite',icon:FolderOpen,tags:['Vize','Final','Proje'],subjects:['Matematik','İngilizce','İstatistik','Programlama']},
-  {id:'exam',label:'Sınava hazırlık',icon:Target,exams:['YKS','KPSS','ALES','DGS','YDS','Diğer'],subjects:['Matematik','Türkçe','Tarih','Coğrafya','İngilizce']},
+  {id:'primary',label:'İlkokul',icon:PenLine,grades:[1,2,3,4],subjects:['Türkçe','Matematik','Hayat Bilgisi','Fen Bilimleri','Sosyal Bilgiler','İngilizce','Din Kültürü']},
+  {id:'middle',label:'Ortaokul',icon:LibraryBig,grades:[5,6,7,8],subjects:['Türkçe','Matematik','Fen Bilimleri','Sosyal Bilgiler','İnkılap Tarihi','İngilizce','Din Kültürü']},
+  {id:'high',label:'Lise',icon:Layers,grades:[9,10,11,12],subjects:['Matematik','Geometri','Edebiyat','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Felsefe','Din Kültürü','İngilizce','Almanca']},
+  {id:'university',label:'Üniversite',icon:FolderOpen,tags:['Vize','Final','Proje'],subjects:['Matematik','İstatistik','Programlama','İngilizce','Fizik','Kimya','Ekonomi','Hukuk']},
+  {id:'exam',label:'Sınava hazırlık',icon:Target,exams:['YKS','LGS','KPSS','ALES','DGS','YDS','Diğer'],subjects:['Matematik','Türkçe','Tarih','Coğrafya','İngilizce']},
   {id:'personal',label:'Mesleki ve kişisel gelişim',icon:Sparkles,tags:['Kurs','Uygulama','Tekrar'],subjects:['Yabancı Dil','Mesleki Eğitim','Yazılım','Okuma']},
 ];
+
+function suggestedSubjects(path,focus){
+  if(!path)return PRESET_SUBJECTS;
+  if(path.id==='primary'){
+    if(focus===1)return ['Türkçe','Matematik','Hayat Bilgisi'];
+    if(focus===2)return ['Türkçe','Matematik','Hayat Bilgisi','İngilizce'];
+    if(focus===3)return ['Türkçe','Matematik','Hayat Bilgisi','Fen Bilimleri','İngilizce'];
+    if(focus===4)return ['Türkçe','Matematik','Fen Bilimleri','Sosyal Bilgiler','İngilizce','Din Kültürü'];
+    return path.subjects;
+  }
+  if(path.id==='middle'){
+    if(focus===8)return ['Türkçe','Matematik','Fen Bilimleri','İnkılap Tarihi','İngilizce','Din Kültürü'];
+    if(focus>=5&&focus<=7)return ['Türkçe','Matematik','Fen Bilimleri','Sosyal Bilgiler','İngilizce','Din Kültürü'];
+    return path.subjects;
+  }
+  if(path.id==='high'){
+    if(focus===9)return ['Matematik','Geometri','Edebiyat','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Din Kültürü','İngilizce','Almanca'];
+    if(focus===10)return ['Matematik','Geometri','Edebiyat','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Felsefe','Din Kültürü','İngilizce','Almanca'];
+    if(focus===11)return ['Matematik','Geometri','Edebiyat','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Felsefe','Din Kültürü','İngilizce','Almanca'];
+    if(focus===12)return ['Matematik','Geometri','Türkçe','Edebiyat','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Felsefe','Din Kültürü','İngilizce','Almanca'];
+    return path.subjects;
+  }
+  if(path.id==='exam'){
+    if(focus==='YKS')return ['Türkçe','Matematik','Geometri','Fizik','Kimya','Biyoloji','Edebiyat','Tarih','Coğrafya','Felsefe','Din Kültürü','İngilizce'];
+    if(focus==='LGS')return ['Türkçe','Matematik','Fen Bilimleri','İnkılap Tarihi','İngilizce','Din Kültürü'];
+    if(focus==='KPSS')return ['Türkçe','Matematik','Geometri','Tarih','Coğrafya','Vatandaşlık','Güncel Bilgiler','Eğitim Bilimleri'];
+    if(focus==='ALES'||focus==='DGS')return ['Türkçe','Matematik','Geometri','Sözel Mantık','Sayısal Mantık'];
+    if(focus==='YDS')return ['İngilizce','Kelime','Okuma','Dilbilgisi'];
+    return ['Matematik','Türkçe','Geometri','Tarih','Coğrafya','İngilizce'];
+  }
+  return path.subjects||PRESET_SUBJECTS;
+}
 
 function suggestedTags(path,focus){
   if(!path)return [];
@@ -83,7 +116,8 @@ function suggestedTags(path,focus){
   }
   if(path.exams){
     if(!focus)return [];
-    if(focus==='YKS')return ['TYT','AYT'];
+    if(focus==='YKS')return ['TYT','AYT','Deneme'];
+    if(focus==='LGS')return ['LGS','Deneme'];
     if(focus==='Diğer')return ['Konu','Deneme'];
     return [focus,'Deneme'];
   }
@@ -558,14 +592,14 @@ function CategoryEditor({names,kind,onAdd,onDelete,selected,onPick,lockedNames=[
     </View>
     {(isTag?['',...names]:names).map(value=>{
       const locked=isTag&&!!value&&lockedNames.includes(value);
-      const fixed=isTag?(!value||locked):PRESET_SUBJECTS.includes(value);
+      const fixed=isTag?(!value||locked):CORE_SUBJECTS.includes(value);
       const label=value||'Genel';
       const meta=isTag?null:subjectMeta(value,dark);
       const Icon=meta?.Icon||Tag;
       const badge=<View style={{width:38,height:38,borderRadius:13,alignItems:'center',justifyContent:'center',backgroundColor:meta?.tint||colors.lavender}}>
         <Icon size={18} color={meta?.accent||colors.plum}/>
       </View>;
-      const sub=isTag?(locked?'Sınıfına göre sabit':value?'Senin eklediğin':'Etiketsiz kitaplar'):(fixed?'Hazır ders':'Senin eklediğin');
+      const sub=isTag?(locked?'Sınıfına göre sabit':value?'Senin eklediğin':'Etiketsiz kitaplar'):(fixed?'Temel ders':PRESET_SUBJECTS.includes(value)?'Hazır ders':'Senin eklediğin');
       return <View key={value} style={{flexDirection:'row',alignItems:'center',gap:10,minHeight:58,padding:8,borderRadius:16,borderWidth:1.5,borderBottomWidth:4,
         borderColor:onPick&&selected===value?colors.plumBright:colors.line,borderBottomColor:onPick&&selected===value?colors.plumEdge:colors.edge,
         backgroundColor:onPick&&selected===value?colors.lavender:colors.paper}}>
@@ -758,7 +792,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
     const v=newSubject.trim();
     if(!v||v==='+'||v==='Tümü')return;
     haptic.success();
-    if(!PRESET_SUBJECTS.includes(v)&&!librarySubjects.includes(v))setAddedSubjects(prev=>[...new Set([...prev,v])]);
+    if(!pathSubjects.includes(v)&&!librarySubjects.includes(v))setAddedSubjects(prev=>[...new Set([...prev,v])]);
     if(!selSubjects.includes(v))setSelSubjects(prev=>[...prev,v]);
     setGuideReaction({msg:`${v} planına eklendi!`,mood:'cheer'});
     setNewSubject('');setShowAddSubj(false);Keyboard.dismiss();
@@ -905,7 +939,8 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
     onFinish();
   }
 
-  const allSubjectChoices=[...new Set([...(path?.subjects||PRESET_SUBJECTS),...selSubjects,...librarySubjects,...addedSubjects])];
+  const pathSubjects=suggestedSubjects(path,profile.focus);
+  const allSubjectChoices=[...new Set([...pathSubjects,...selSubjects,...librarySubjects,...addedSubjects])];
   const activeMeta=subjectMeta(activeSubject,dark);
   const ActiveIcon=activeMeta.Icon;
 
@@ -1003,7 +1038,7 @@ function SetupWizard({data,theme,onSelectTheme,onFinish,onCancel,canCancel,onDel
               {active&&<SetupCheck size={12} motionEnabled={motion.motionEnabled}/>}
             </View>
           </Pressable>
-          {!PRESET_SUBJECTS.includes(v)&&!path?.subjects.includes(v)&&<CategoryTrash name={v} onPress={()=>onDeleteCategory('subject',v,()=>{
+          {!CORE_SUBJECTS.includes(v)&&!pathSubjects.includes(v)&&<CategoryTrash name={v} onPress={()=>onDeleteCategory('subject',v,()=>{
             setAddedSubjects(prev=>prev.filter(name=>name!==v));
             setSelSubjects(prev=>prev.filter(name=>name!==v));
             setSubjectPlans(prev=>{const next={...prev};delete next[v];return next;});
