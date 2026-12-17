@@ -8,6 +8,13 @@ export function InvitePanel({plus,setup=false,input,onInput}){
   const [codeFocused,setCodeFocused]=useState(false);
   const value=setup?input:local;
   const setValue=setup?onInput:setLocal;
+  const formatCode=text=>{
+    const sharedCode=setup
+      ?text.match(/\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){4}\b/i)?.[0]
+      :text.match(/\b[A-F0-9]{4}(?:-[A-F0-9]{4}){2}\b/i)?.[0];
+    const characters=(sharedCode??text).replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,setup?20:12);
+    setValue(characters.replace(/.{4}(?=.)/g,'$&-'));
+  };
   const {invite,inviteReady,busy}=plus;
   if(!inviteReady)return <Text style={{color:setup?'#74688A':'#fff'}}>Davet bilgileri henüz hazır değil.</Text>;
   const {sent,received,count,joined}=invite;
@@ -28,10 +35,10 @@ export function InvitePanel({plus,setup=false,input,onInput}){
       backgroundColor:setup?'#FCF9FF':'#092B40',
       borderColor:setup?(codeFocused?'#7138A4':'#BEADD6'):(codeFocused?'#83EEE3':'#548C9E')}}>
       <Ticket size={19} color={setup?'#7138A4':'#9BE6DF'} accessible={false}/>
-      <TextInput accessibilityLabel={label} value={value} onChangeText={setValue} autoCorrect={false}
+      <TextInput accessibilityLabel={label} value={value} onChangeText={formatCode} autoCorrect={false}
         spellCheck={false} autoCapitalize="characters" onFocus={()=>setCodeFocused(true)} onBlur={()=>setCodeFocused(false)}
         placeholder={setup?'Kodu yaz veya yapıştır':'XXXX-XXXX-XXXX'} placeholderTextColor={setup?'#6D5A83':'#9ECBD2'}
-        maxLength={setup?24:14} style={{flex:1,minHeight:50,paddingVertical:8,color:ink.color,fontSize:16,
+        style={{flex:1,minHeight:50,paddingVertical:8,color:ink.color,fontSize:16,
           fontWeight:'700',fontVariant:['tabular-nums']}}/>
     </View>
     {!setup&&action('Daveti doğrula',async()=>{

@@ -5,7 +5,7 @@ const replyPattern=/^[A-F0-9]{12}$/;
 function checkInviteInput(kind,input){
   const code=normalize(input);
   if(kind==='receive'&&!seedPattern.test(code)&&!/^[A-Z0-9]{6}[A-F0-9]{10}$/.test(code))
-    throw Error('Davet kodunu kontrol et.');
+    throw Error('Davet kodunu 4 karakterlik 5 grup halinde gir.');
   if(kind==='redeem'&&!replyPattern.test(code))
     throw Error('Doğrulama kodunu kontrol et.');
   return code;
@@ -47,7 +47,7 @@ async function change(data,kind,input,now,crypto,version){
     const tag=code.slice(0,4);
     if(code.length===16||!supported(tag))throw Error('Desteklenen bir sürümden yeni davet kodu iste.');
     if(!(await hash(code.slice(0,18))).startsWith(code.slice(18)))
-      throw Error('Davet kodunu kontrol et.');
+      throw Error('Davet kodu doğrulanamadı. Gönderenin güncel kodunu tekrar kopyala.');
     const end=parseInt(code.slice(4,10),36)*1000;
     if(end<=now||end>now+DAY)throw Error('Kodun süresi veya cihaz saati geçersiz.');
     if(state.sent&&normalize(state.sent.seed)===code)throw Error('Kendi davetini kullanamazsın.');
