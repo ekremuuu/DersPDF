@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import React,{startTransition,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {
   AccessibilityInfo, Alert, Animated, BackHandler, Dimensions, Easing, Image, Keyboard, KeyboardAvoidingView, Modal,
@@ -457,6 +458,39 @@ function CategoryTrash({name,onPress}){
     style={({pressed})=>[{width:44,height:44,alignItems:'center',justifyContent:'center'},pressed&&styles.pressed]}>
     <Trash2 size={19} color={colors.dangerInk}/>
   </Pressable>;
+}
+
+function AppVersionInfo(){
+  const {s}=useTheme();
+  const inExpoGo=Constants.executionEnvironment==='storeClient';
+  let appVersion=Constants.expoConfig?.version;
+  let buildVersion;
+  let otaVersion='Yerleşik sürüm';
+  if(!inExpoGo){
+    try{
+      const application=require('expo-application');
+      appVersion=application.nativeApplicationVersion??appVersion;
+      buildVersion=application.nativeBuildVersion;
+    }catch{}
+    try{
+      const updates=require('expo-updates');
+      if(updates.isEnabled&&!updates.isEmbeddedLaunch&&updates.updateId){
+        otaVersion=updates.updateId.slice(0,8);
+      }
+    }catch{}
+  }
+  if(inExpoGo||__DEV__)otaVersion='Geliştirme oturumu';
+  return <View style={s.card}>
+    <Text style={s.field}>Sürüm bilgileri</Text>
+    <View style={s.between}>
+      <Text style={s.bodyText}>Uygulama sürümü</Text>
+      <Text selectable style={s.meta}>{appVersion??'—'}{buildVersion?' ('+buildVersion+')':''}</Text>
+    </View>
+    <View style={s.between}>
+      <Text style={s.bodyText}>OTA güncellemesi</Text>
+      <Text selectable style={s.meta}>{otaVersion}</Text>
+    </View>
+  </View>;
 }
 
 function ShelfSortMenu({anchor,value,onSelect,onClose}){
@@ -2675,6 +2709,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     {plus.active&&<Button title="DersPDF Plus" icon={Sparkles} onPress={()=>openPlusForm('plus')}/>}
     <Button title="Geri bildirim" icon={Mail} onPress={()=>setForm('feedback')}/>
     {Object.entries(policies).map(([id,doc])=><Button key={id} title={doc.title} onPress={()=>setPolicy(id)}/>)}
+    <AppVersionInfo/>
   </>;
   const feedbackBody=<View style={{gap:10}}>
     <Text selectable style={ts.meta}>Alıcı: {SUPPORT}. Gönderirken kullanacağın uygulamayı seçebilirsin.</Text>
