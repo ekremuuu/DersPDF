@@ -57,7 +57,8 @@ export function useBookReceiver(onReady,reading){
     try{queryParams=Linking.parse(link).queryParams;}catch{return;}
     const id=queryParams?.id;
     if(typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))return;
-    const job={controller:new AbortController(),link};
+    const name=typeof queryParams?.name==='string'&&queryParams.name.trim()?queryParams.name:'Paylaşılan kitap.pdf';
+    const job={controller:new AbortController(),link,name};
     active.current=job;
     const update=state=>{if(active.current===job)setTransfer(state);};
     update({phase:'connecting'});
@@ -98,11 +99,11 @@ export function useBookReceiver(onReady,reading){
         </View>:failed?<Text accessibilityRole="alert" style={s.bodyText}>{transfer.message}</Text>:<TransferProgress {...transfer}/>}
         <View style={s.row}>
           {done&&<Button primary title={reading?'Tamam':'Ders seç'} onPress={()=>{
-            const file=active.current?.file;
+            const {file,name}=active.current||{};
             if(!file)return;
             active.current=null;
             setTransfer(null);
-            onReady({name:'Paylaşılan kitap.pdf',uri:file.uri,shared:true});
+            onReady({name,uri:file.uri,shared:true});
           }}/>}
           {failed&&<Button primary title="Tekrar dene" icon={RefreshCw} onPress={()=>{
             const link=active.current?.link;

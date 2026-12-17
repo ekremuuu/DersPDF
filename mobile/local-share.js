@@ -15,7 +15,7 @@ function relay(link){
   return 'http://'+host+'/derspdf/books';
 }
 
-export async function localShareLink(file,onProgress,signal){
+export async function localShareLink(file,name,onProgress,signal){
   const endpoint=relay(Linking.createURL('kitap'));
   let lastUpdate=0;
   const result=await file.upload(endpoint,{signal,headers:{'Content-Type':'application/pdf'},onProgress:event=>{
@@ -26,7 +26,7 @@ export async function localShareLink(file,onProgress,signal){
   if(result.status===415)throw Error('Seçilen dosyanın PDF biçimini kontrol et.');
   if(result.status!==201)throw Error('Yerel paylaşım sunucusuna ulaşılamadı.');
   const {id}=JSON.parse(result.body);
-  return Linking.createURL('kitap',{queryParams:{id}});
+  return Linking.createURL('kitap',{queryParams:{id,name}});
 }
 
 class ShareError extends Error {}

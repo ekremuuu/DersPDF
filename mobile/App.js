@@ -2195,7 +2195,7 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       }
       assertShareable(file);
       if(qr){
-        const link=await localShareLink(file,({bytesSent,totalBytes})=>{
+        const link=await localShareLink(file,shareBook.name,({bytesSent,totalBytes})=>{
           if(!signal.aborted)setShareProgress({received:bytesSent,total:totalBytes});
         },signal);
         checkCancelled();

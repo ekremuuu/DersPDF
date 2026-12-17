@@ -1221,7 +1221,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
       }
       assertShareable(file);
       if(qr){
-        const url=await localShareLink(file,({bytesSent,totalBytes})=>{
+        const url=await localShareLink(file,book.name,({bytesSent,totalBytes})=>{
           if(!signal.aborted)setShareProgress({received:bytesSent,total:totalBytes});
         },signal);
         checkCancelled();
