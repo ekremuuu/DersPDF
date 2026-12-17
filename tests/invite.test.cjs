@@ -1,10 +1,23 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {randomUUID,createHash}=require('node:crypto');
-const {change,clean}=require('../mobile/invite.cjs');
+const {change,clean,formatInviteInput}=require('../mobile/invite.cjs');
 const crypto={randomUUID,digestStringAsync:async(_,s)=>createHash('sha256').update(s).digest('hex')};
 const t=1800000000000,day=86400000;
 const apply=(s,k,v='',now=t,device=k==='receive'?'friend':'sender')=>change(s,k,v,now,crypto,'1.1.0',device);
+test('typed and pasted replies retain all seven groups through redemption',async()=>{
+  const sender=await apply({},'issue');
+  const friend=await apply({},'receive',sender.sent.seed);
+  const code=friend.received.code;
+  const typed=[...code.replaceAll('-','')].reduce((value,c)=>formatInviteInput(value+c,false),'');
+  assert.equal(typed,code);
+  for(const sep of ['',' ','-','‑','\n']){
+    const pasted=formatInviteInput('DersPDF doğrulama kodum '+code.replaceAll('-',sep)+'\nhttps://example.org',false);
+    assert.equal((await apply(sender,'redeem',pasted)).count,1);
+  }
+  const legacy=code.slice(0,24);
+  assert.equal(formatInviteInput('DersPDF doğrulama kodum '+legacy,false),legacy);
+});
 test('each installed update rotates the reply once without extending or duplicating credit',async()=>{
   const sender=await apply({},'issue');
   const friend=await apply({},'receive',sender.sent.seed);

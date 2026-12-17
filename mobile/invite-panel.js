@@ -1,6 +1,7 @@
 import React,{useState} from 'react';
 import {Alert,Animated,Easing,Modal,Pressable,Share,StyleSheet,Text,TextInput,View,useWindowDimensions} from 'react-native';
 import {Ticket} from 'lucide-react-native';
+import {formatInviteInput} from './invite.cjs';
 
 const holdDuration=1200;
 
@@ -69,13 +70,7 @@ export function InvitePanel({plus,setup=false,input,onInput}){
   const [codeFocused,setCodeFocused]=useState(false);
   const value=setup?input:local;
   const setValue=setup?onInput:setLocal;
-  const formatCode=text=>{
-    const sharedCode=setup
-      ?text.match(/\b[A-Z0-9]{4}(?:-[A-Z0-9]{4}){6}\b/i)?.[0]
-      :text.match(/\b[A-F0-9]{4}(?:-[A-F0-9]{4}){4}(?:(?:-[A-F0-9]{4}){2})?\b/i)?.[0];
-    const characters=(sharedCode??text).replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,28);
-    setValue(characters.replace(/.{4}(?=.)/g,'$&-'));
-  };
+  const formatCode=text=>setValue(formatInviteInput(text,setup));
   const {invite,inviteReady,busy}=plus;
   if(!inviteReady)return <Text style={{color:setup?'#74688A':'#fff'}}>Davet bilgileri henüz hazır değil.</Text>;
   const {sent,received,count,joined}=invite;

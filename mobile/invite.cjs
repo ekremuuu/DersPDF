@@ -2,6 +2,15 @@ const DAY=86400000;
 const normalize=value=>value.replace(/[\s-]/g,'').toUpperCase();
 const seedPattern=/^[A-Z0-9]{10}[A-F0-9]{18}$/;
 const replyPattern=/^(?:[A-F0-9]{20}|[A-F0-9]{28})$/;
+function formatInviteInput(text,setup){
+  const clean=text.replace(/[\u200B-\u200F\u2060\uFEFF]/g,'').replace(/[‐‑‒–—−]/g,'-');
+  // A five-group reply can also be the unfinished prefix of a seven-group one.
+  const shared=/^[A-Z0-9\s-]*$/i.test(clean)&&normalize(clean).length<=28?null:setup
+    ?clean.match(/\b[A-Z0-9]{4}(?:[\s-]*[A-Z0-9]{4}){6}\b/i)
+    :clean.match(/\b[A-F0-9]{4}(?:[\s-]*[A-F0-9]{4}){6}\b/i)
+      ||clean.match(/\b[A-F0-9]{4}(?:[\s-]*[A-F0-9]{4}){4}\b(?![\s-]*[A-F0-9])/i);
+  return (shared?.[0]??clean).replace(/[^a-z0-9]/gi,'').toUpperCase().slice(0,28).replace(/.{4}(?=.)/g,'$&-');
+}
 function checkInviteInput(kind,input){
   const code=normalize(input);
   if(kind==='receive'&&!seedPattern.test(code))
@@ -89,4 +98,4 @@ async function change(data,kind,input,now,crypto,version,device,release='local')
   }else throw Error('Geçersiz işlem.');
   return state;
 }
-module.exports={change,checkInviteInput,clean,empty};
+module.exports={change,checkInviteInput,formatInviteInput,clean,empty};
