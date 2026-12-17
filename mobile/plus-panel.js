@@ -452,14 +452,13 @@ export function PlusScreen({plus,inviteCode,onInviteAccepted,onBack,onEditTheme,
           disabled={buyDisabled} dimWhenDisabled={false} onPress={()=>plus.purchase(primaryPackage)}
           accessibilityLabel={primaryPackage?`${primaryPeriod} Plus, ${primaryPackage.product.priceString}`:'Plus aboneliği'}/>}
       {plus.active&&!!onEditTheme&&!(compact&&landscape)&&<Button3D tone={storePlus?GOLD_BTN:MUTED_BTN} label="Temalarım" onPress={onEditTheme}/>}
-      {!storePlus&&plus.purchaseAvailable&&<View style={ps.linkRow}>
-        {!!monthly&&!!annual&&<Pressable accessibilityRole="button" hitSlop={6} disabled={!!busy} onPress={()=>plus.purchase(annual)}>
+      {!storePlus&&plus.purchaseAvailable&&<>
+        {!!monthly&&!!annual&&<View style={ps.linkRow}><Pressable accessibilityRole="button" hitSlop={6} disabled={!!busy} onPress={()=>plus.purchase(annual)}>
           <Text style={ps.link} numberOfLines={1}>Yıllık {annual.product.priceString}</Text>
-        </Pressable>}
-        <Pressable accessibilityRole="button" hitSlop={6} disabled={!!busy} onPress={plus.restore}>
-          <Text style={ps.link} numberOfLines={1}>Geri yükle</Text>
-        </Pressable>
-      </View>}
+        </Pressable></View>}
+        <Button3D tone={MUTED_BTN} label={busy==='restore'?'Kontrol ediliyor…':'Satın alımımı kontrol et'}
+          sub="Mevcut aboneliğini geri yükler" disabled={!!busy} onPress={plus.restore}/>
+      </>}
     </View>
   </GlowCard>;
 

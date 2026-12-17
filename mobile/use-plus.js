@@ -148,7 +148,9 @@ export function usePlus(){
     restore:()=>run('restore',async()=>{
       if(!storeRef.current)throw Error('Mağazaya ulaşılamadı.');
       const info=await storeRef.current.restorePurchases();
-      if(updatePurchase(info)==='inactive')setMessage('Bu mağaza hesabında bir Plus satın alımı bulunamadı.');
+      const status=updatePurchase(info);
+      if(status==='active')setMessage('Satın alımın doğrulandı. Plus özelliklerin açık.');
+      if(status==='inactive')setMessage('Aktif Plus aboneliği bulunamadı. Satın alırken kullandığın mağaza hesabıyla giriş yaptığını kontrol et.');
     }),
     sendCode:email=>run('sendCode',async()=>{
       await rewardRequest('/auth/send',{body:{email}});
