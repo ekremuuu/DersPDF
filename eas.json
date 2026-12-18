@@ -17,7 +17,7 @@
       "distribution": "internal",
       "environment": "preview",
       "channel": "ios-preview",
-      "env": { "DERSPDF_TEST_RESET": "true" },
+      "env": { "DERSPDF_TEST_RESET": "true", "DERSPDF_TEST_ADS": "true" },
       "ios": { "autoIncrement": true }
     },
     "ios-main-internal": {
@@ -30,7 +30,6 @@
       "android": { "buildType": "apk" }
     },
     "production": {
-      "env": { "DERSPDF_ENABLE_PLUS_SALES": "true" },
       "distribution": "store",
       "environment": "production",
       "channel": "main",

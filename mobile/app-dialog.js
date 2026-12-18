@@ -1,7 +1,7 @@
 import React,{createContext,useCallback,useContext,useRef,useState} from 'react';
 import {Alert,Modal,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {CircleAlert,CircleCheck,Download,Info} from 'lucide-react-native';
-import {EntryMotion,useMotionEnabled} from './ui';
+import {EntryMotion,useMotionEnabled,useTheme} from './ui';
 
 const DialogContext=createContext(null);
 export const useAppDialog=()=>useContext(DialogContext);
@@ -22,6 +22,7 @@ function nativeDialog({title,message,cancel,confirm}){
 }
 
 function AndroidDialogProvider({children}){
+  const {c,dark}=useTheme();
   const [dialog,setDialog]=useState(null);
   const pending=useRef(null);
   const motion=useMotionEnabled();
@@ -37,25 +38,25 @@ function AndroidDialogProvider({children}){
     resolve?.(answer);
   }
   const Icon=icons[dialog?.kind]||Info;
-  const accent=dialog?.kind==='error'?'#FFAD91':'#74C8BC';
+  const error=dialog?.kind==='error';
   return <DialogContext.Provider value={ask}>
     {children}
     {dialog&&<Modal transparent statusBarTranslucent animationType={motion?'fade':'none'}
       supportedOrientations={['portrait','portrait-upside-down','landscape-left','landscape-right']}
       onRequestClose={()=>close(false)}>
-      <View style={styles.shade} accessibilityViewIsModal>
-        <EntryMotion style={styles.card}>
+      <View style={[styles.shade,{backgroundColor:dark?'rgba(0,0,0,0.75)':'rgba(16,9,26,0.48)'}]} accessibilityViewIsModal>
+        <EntryMotion style={[styles.card,{backgroundColor:c.paper,borderColor:c.line}]}>
           <ScrollView bounces={false} overScrollMode="never" contentContainerStyle={styles.content}>
-            <View style={[styles.badge,{backgroundColor:accent+'14'}]}><Icon size={26} color={accent}/></View>
-            <Text accessibilityRole="header" style={styles.title}>{dialog.title}</Text>
-            <Text style={styles.body}>{dialog.message}</Text>
+            <View style={[styles.badge,{backgroundColor:error?c.roseSoft:c.lavender}]}><Icon size={26} color={error?c.rose:c.plum}/></View>
+            <Text accessibilityRole="header" style={[styles.title,{color:c.ink}]}>{dialog.title}</Text>
+            <Text style={[styles.body,{color:c.muted}]}>{dialog.message}</Text>
             <Pressable accessibilityRole="button" onPress={()=>close(true)}
-              style={({pressed})=>[styles.action,styles.primary,pressed&&styles.pressed]}>
-              <Text style={styles.label}>{dialog.confirm||'Tamam'}</Text>
+              style={({pressed})=>[styles.action,{backgroundColor:c.plum},pressed&&styles.pressed]}>
+              <Text style={[styles.label,{color:c.paper}]}>{dialog.confirm||'Tamam'}</Text>
             </Pressable>
             {!!dialog.cancel&&<Pressable accessibilityRole="button" onPress={()=>close(false)}
-              style={({pressed})=>[styles.action,styles.secondary,pressed&&styles.pressed]}>
-              <Text style={[styles.label,{color:'#D2D4D7'}]}>{dialog.cancel}</Text>
+              style={({pressed})=>[styles.action,{marginTop:6,backgroundColor:c.lavender},pressed&&styles.pressed]}>
+              <Text style={[styles.label,{color:c.plum}]}>{dialog.cancel}</Text>
             </Pressable>}
           </ScrollView>
         </EntryMotion>
@@ -65,13 +66,12 @@ function AndroidDialogProvider({children}){
 }
 
 const styles=StyleSheet.create({
-  shade:{flex:1,backgroundColor:'rgba(0,0,0,0.79)',alignItems:'center',justifyContent:'center',padding:24},
-  card:{width:'100%',maxWidth:390,maxHeight:'92%',backgroundColor:'#18191B',borderRadius:25,borderWidth:1,borderColor:'#2A2B2E',overflow:'hidden'},
+  shade:{flex:1,alignItems:'center',justifyContent:'center',padding:24},
+  card:{width:'100%',maxWidth:390,maxHeight:'92%',borderRadius:25,borderWidth:1,overflow:'hidden'},
   content:{alignItems:'center',padding:24},
   badge:{height:56,width:56,borderRadius:28,alignItems:'center',justifyContent:'center',marginBottom:17},
-  title:{fontSize:21,fontWeight:'800',color:'#FAFAFA',textAlign:'center'},
-  body:{fontSize:16,lineHeight:23,color:'#B9BABF',textAlign:'center',marginTop:10,marginBottom:32},
+  title:{fontSize:21,fontWeight:'800',textAlign:'center'},
+  body:{fontSize:16,lineHeight:23,textAlign:'center',marginTop:10,marginBottom:32},
   action:{alignSelf:'stretch',justifyContent:'center',alignItems:'center',minHeight:48,padding:10,borderRadius:15},
-  primary:{backgroundColor:'#397E75'},secondary:{marginTop:6,backgroundColor:'#242628'},
-  label:{color:'#FFF',fontWeight:'800',fontSize:16,textAlign:'center'},pressed:{opacity:0.72},
+  label:{fontWeight:'800',fontSize:16,textAlign:'center'},pressed:{opacity:0.72},
 });

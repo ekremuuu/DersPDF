@@ -1,4 +1,4 @@
-// Publish docs/legal/ on any public HTTPS static host. No cookies, scripts or login.
+// Static site: publish docs/index.html, icon.png, duri.png, app-ads.txt and legal/ at the host root.
 const fs=require('node:fs'),path=require('node:path');
 const {readLegalConfig,resolvePolicies}=require('../mobile/legal-content.cjs');
 const docs=resolvePolicies(readLegalConfig(process.env));
