@@ -31,7 +31,8 @@ import { applyPlusColors,isThemeColor,nextHomeTheme,readThemeLibrary } from './p
 import { PlusThemeExample } from './plus-theme-example';
 import { usePlus } from './use-plus';
 import { composeSupport,SUPPORT } from './support';
-import {getExpoUpdates,runStartupPrompts} from './startup-prompts';
+import {checkUpdates,getExpoUpdates,runStartupPrompts} from './startup-prompts';
+import {AppDialogProvider,useAppDialog} from './app-dialog';
 import {useStoreReview} from './use-store-review';
 import {resolvePolicies} from './legal-content.cjs';
 import { countAnnotations, exportAnnotatedPdf, normalizeAnnotations } from './preview-model';
@@ -489,10 +490,16 @@ function SettingsSection({title,summary,icon:Icon,children}){
   </View>;
 }
 
+function StartupPrompts({ready}){
+  const ask=useAppDialog();
+  useEffect(()=>{if(ready)runStartupPrompts(ask).catch(()=>{});},[ready,ask]);
+  return null;
+}
+
 function AppVersionInfo(){
   const {s}=useTheme();
   const [updateState,setUpdateState]=useState('');
-  const [updateMessage,setUpdateMessage]=useState('');
+  const ask=useAppDialog();
   const checking=updateState==='checking'||updateState==='downloading';
   const inExpoGo=Constants.executionEnvironment==='storeClient';
   let appVersion=Constants.expoConfig?.version;
@@ -512,30 +519,6 @@ function AppVersionInfo(){
   if(inExpoGo||__DEV__)otaVersion='Geliştirme oturumu';
   else if(!updates?.isEnabled)otaVersion='Kullanılamıyor';
 
-  async function checkForUpdate(){
-    if(checking||!updates?.isEnabled)return;
-    setUpdateState('checking');
-    setUpdateMessage('');
-    try{
-      const result=await updates.checkForUpdateAsync();
-      if(!result.isAvailable&&!result.isRollBackToEmbedded){
-        setUpdateMessage('Yeni güncelleme bulunamadı.');
-        return;
-      }
-      setUpdateState('downloading');
-      const downloaded=await updates.fetchUpdateAsync();
-      if(!downloaded.isNew&&!downloaded.isRollBackToEmbedded){
-        setUpdateMessage('Yeni güncelleme bulunamadı.');
-        return;
-      }
-      setUpdateMessage('Güncelleme hazır. Uygulama bir sonraki açılışta güncellenecek.');
-    }catch{
-      setUpdateMessage('Güncelleme tamamlanamadı. Bağlantını kontrol edip tekrar dene.');
-    }finally{
-      setUpdateState('');
-    }
-  }
-
   return <View style={s.card}>
     <Text style={s.field}>Sürüm bilgileri</Text>
     <View style={s.between}>
@@ -549,8 +532,7 @@ function AppVersionInfo(){
     {!updates?.isEnabled?<Text style={s.meta}>OTA kontrolü bu oturumda kullanılamıyor.</Text>:
       <Button quiet title={updateState==='downloading'?'Güncelleme indiriliyor…':
         checking?'Güncellemeler kontrol ediliyor…':'Güncellemeleri kontrol et'}
-        icon={RefreshCw} disabled={checking} onPress={checkForUpdate}/>}
-    {!!updateMessage&&<Text style={s.meta} accessibilityLiveRegion="polite">{updateMessage}</Text>}
+        icon={RefreshCw} disabled={checking} onPress={()=>checkUpdates(ask,setUpdateState)}/>}
   </View>;
 }
 
@@ -3420,7 +3402,6 @@ export default function App(){
   // Okuyucu açık temada çalışır; Plus renkleri yalnızca okuyucudaki vurgu ve düğmelere uygulanır.
   const readerColors=useMemo(()=>plus.active?applyPlusColors(themes.light,themeColors):undefined,[plus.active,themeColors]);
   const [showSplash,setShowSplash]=useState(true);
-  useEffect(()=>{if(!showSplash&&privacyNoticeSeen)runStartupPrompts().catch(()=>{});},[showSplash,privacyNoticeSeen]);
   const previewSplash=useCallback(()=>setShowSplash(true),[]);
   const [snapshot,setSnapshot]=useState(null);
   const [opacity]=useState(()=>new Animated.Value(1));
@@ -3540,13 +3521,14 @@ export default function App(){
     <StatusBar barStyle={theme==='dark'?'light-content':'dark-content'}/>
     <View style={{flex:1,backgroundColor:colors.canvas}}>
       <View ref={screen} collapsable={false} style={{flex:1,backgroundColor:colors.canvas}}>
-        <SafeAreaProvider>
+        <SafeAreaProvider><AppDialogProvider>
+          <StartupPrompts ready={!showSplash&&privacyNoticeSeen}/>
           {privacyNoticeSeen?<MemoHome theme={theme} readerColors={readerColors} onChangeTheme={changeTheme} onPreviewSplash={previewSplash} setupCovered={showSplash}
             plus={plus} themeLibrary={themeLibrary} themeActions={themeActions}/>:<PrivacyWelcome onContinue={()=>{
               saveSettings({privacyNoticeVersion});
               setPrivacyNoticeSeen(true);
             }}/>}
-        </SafeAreaProvider>
+        </AppDialogProvider></SafeAreaProvider>
       </View>
       {snapshot&&<Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
         style={[StyleSheet.absoluteFill,{opacity}]}>
