@@ -1,5 +1,5 @@
 import React,{createContext,useCallback,useContext,useRef,useState} from 'react';
-import {Modal,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
+import {Alert,Modal,Platform,Pressable,ScrollView,StyleSheet,Text,View} from 'react-native';
 import {CircleAlert,CircleCheck,Download,Info} from 'lucide-react-native';
 import {EntryMotion,useMotionEnabled} from './ui';
 
@@ -8,6 +8,20 @@ export const useAppDialog=()=>useContext(DialogContext);
 const icons={info:Info,download:Download,success:CircleCheck,error:CircleAlert};
 
 export function AppDialogProvider({children}){
+  if(Platform.OS==='android')return <AndroidDialogProvider>{children}</AndroidDialogProvider>;
+  return <DialogContext.Provider value={nativeDialog}>{children}</DialogContext.Provider>;
+}
+
+function nativeDialog({title,message,cancel,confirm}){
+  return new Promise(resolve=>{
+    const buttons=[];
+    if(cancel)buttons.push({text:cancel,style:'cancel',onPress:()=>resolve(false)});
+    buttons.push({text:confirm||'Tamam',onPress:()=>resolve(true)});
+    Alert.alert(title,message,buttons);
+  });
+}
+
+function AndroidDialogProvider({children}){
   const [dialog,setDialog]=useState(null);
   const pending=useRef(null);
   const motion=useMotionEnabled();
