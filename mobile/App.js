@@ -62,7 +62,7 @@ import {
 
 const legalConfig=Constants.expoConfig?.extra?.derspdfLegal||{};
 const policies=resolvePolicies(legalConfig);
-const privacyNoticeVersion=4;
+const privacyNoticeVersion=5;
 const CORE_SUBJECTS=['Matematik','Türkçe'];
 const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce','Geometri','Felsefe','Din Kültürü','Almanca'];
 const LIBRARY_SORTS=[

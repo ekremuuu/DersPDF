@@ -1,6 +1,6 @@
 # İlk mağaza başvurusu: gizlilik ve kullanım koşulları
 
-`mobile/policies.json` uygulamadaki metnin kaynağıdır. Aşağıdaki yayıncı bilgilerini hem `node scripts/build-legal.cjs` komutunun hem EAS derlemesinin ortamına ekleyin. `docs/legal/privacy.html` ve `terms.html` dosyalarını herkese açık, oturum gerektirmeyen kalıcı HTTPS adreslerinde sunun. Depodaki HTML, yayıncı bilgileri eklenmeden önceki şablondur.
+`mobile/policies.json` uygulamadaki metnin kaynağıdır. Aşağıdaki yayıncı bilgilerini hem `node scripts/build-legal.cjs` komutunun hem EAS derlemesinin ortamına ekleyin. `docs/legal/privacy.html` ve `terms.html` dosyalarını herkese açık, oturum gerektirmeyen kalıcı HTTPS adreslerinde sunun. Yayıncı adı girilmediğinde uygulama ve web metinlerinde Ekrem Alıcı görünür. Yayıncı veya adres değişirse iki ortamda aynı değerleri kullanarak HTML dosyalarını yeniden üretin.
 
 | Ortam değişkeni | Yayın değeri |
 |---|---|
@@ -13,7 +13,7 @@ Uygulama aydınlatmayı ilk açılışta RevenueCat ve Expo güncelleme sorgusun
 
 ## Sürüm kontrolü
 
-- EAS production profili Plus satışını talep eder. Yayıncı bilgileri, iki HTTPS sayfası ve platforma ait RevenueCat anahtarı olmadan satış sunulmaz. Türkiye dağıtımını mağazalarda yapılandırın.
+- Satışlar için DERSPDF_ENABLE_PLUS_SALES=true gerekir. Satışlar kapalıyken RevenueCat yalnızca kullanıcı satın alımlarını geri yüklemeyi seçerse başlar. Yayıncı bilgileri, iki HTTPS sayfası ve platforma ait RevenueCat anahtarı olmadan satış sunulmaz. Türkiye dağıtımını mağazalarda yapılandırın.
 - Davet kodları, doğrulama yanıtı, ilerleme ve ödül bitişi SecureStore içindedir. Kod aktarımı sistem paylaşım menüsünden kullanıcı seçimiyle gerçekleşir. Telefon rehberi kullanılmaz. Sunucusuz kodlar tekil kişi doğrulaması sağlamaz.
 - EAS rewarded-test profili yalnızca Google test birimlerini kullanır. Temiz kurulumda video açılmadan önceki trafiği, vazgeçmeyi, yarıda kapatmayı ve iki tamamlamada 24 saat ödülü doğrulayın. Gerçek reklam için ayrı olarak DERSPDF_ENABLE_REWARDED_ADS ve platformun uygulama ve reklam birimi kimlikleri gerekir.
 - Yeni expo-crypto modülü için Android ve iOS uygulamalarını yeniden derleyin. Eski 1.1.0 çalışma ortamına bu güncellemeyi göndermeyin.

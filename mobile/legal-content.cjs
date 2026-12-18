@@ -18,14 +18,14 @@ function readLegalConfig(env) {
 }
 
 function resolvePolicies({ publisher, address } = {}) {
-  if (!publisher) return template;
+  publisher = publisher?.trim() || 'Ekrem Alıcı';
   const [contact, ...sections] = template.privacy.sections;
   const mailingAddress = address ? 'Tebligat adresi ' + address + '. ' : '';
   return {
     privacy: {
       ...template.privacy,
       sections: [[contact[0], 'Veri sorumlusu ' + publisher + '. ' + mailingAddress +
-        'Gizlilik ve veri talepleriniz için aliciekrem007@gmail.com adresine yazabilirsiniz.'], ...sections],
+        contact[1]], ...sections],
     },
     terms: {
       ...template.terms,

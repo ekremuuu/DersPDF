@@ -51,11 +51,20 @@ test('configured publisher details apply to both legal documents and links accep
   }
 });
 
-test('RevenueCat starts after the privacy notice, and restore remains usable with sales closed', async () => {
+test('default mobile legal text matches the published HTML', () => {
+  for (const [id, doc] of Object.entries(resolvePolicies(readLegalConfig({})))) {
+    const html = require('node:fs').readFileSync(require.resolve('../docs/legal/' + id + '.html'), 'utf8');
+    assert.match(doc.sections[0][1], /Ekrem Alıcı/);
+    const sections = [...html.matchAll(/<h2>(.*?)<\/h2><p>(.*?)<\/p>/g)].map(([,h,p]) => [h,p]);
+    assert.deepEqual(sections, doc.sections);
+  }
+});
+
+test('RevenueCat waits for notice and only starts on explicit restore when sales are closed', async () => {
   const { code } = transformFileSync(require.resolve('../mobile/use-plus'), {
     plugins: ['@babel/plugin-transform-modules-commonjs'],
   });
-  async function mount(privacyNoticeSeen) {
+  async function mount(privacyNoticeSeen, salesAvailable=false) {
     const calls = [];
     const effects = [];
     const sdk = {
@@ -75,7 +84,7 @@ test('RevenueCat starts after the privacy notice, and restore remains usable wit
       'expo-secure-store': { getItemAsync: async () => null },
       './plus-services': {
         purchaseAvailable: true,
-        salesAvailable: false,
+        salesAvailable,
         async purchaseStore() { calls.push('configure'); return sdk; },
       },
     };
@@ -86,10 +95,13 @@ test('RevenueCat starts after the privacy notice, and restore remains usable wit
     await new Promise(resolve => setImmediate(resolve));
     return { calls, plus };
   }
-  const before = await mount(false);
+  const before = await mount(false,true);
+  assert.equal(await before.plus.restore(), false);
   assert.deepEqual(before.calls, []);
   const after = await mount(true);
-  assert.deepEqual(after.calls, ['configure', 'customer']);
+  assert.deepEqual(after.calls, []);
   assert.equal(await after.plus.restore(), true);
-  assert.deepEqual(after.calls, ['configure', 'customer', 'restore']);
+  assert.deepEqual(after.calls, ['configure', 'restore']);
+  const open = await mount(true,true);
+  assert.deepEqual(open.calls, ['configure', 'customer', 'offers']);
 });

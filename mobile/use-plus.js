@@ -53,17 +53,17 @@ export function usePlus(privacyNoticeSeen){
       }
       if(active)setSaved(data);
     }).catch(()=>setMessage('Davet kaydı okunamadı.'));
-    purchaseStore().then(async value=>{
+    if(salesAvailable)purchaseStore().then(async value=>{
       if(!active||!value)return;
       sdk=value;
       storeRef.current=value;
       sdk.addCustomerInfoUpdateListener(updatePurchase);
       const customer=sdk.getCustomerInfo().then(info=>{if(active)updatePurchase(info);});
-      const offerings=salesAvailable?sdk.getOfferings().then(offers=>{
+      const offerings=sdk.getOfferings().then(offers=>{
         if(!active)return;
         const candidates=(offers.current?.availablePackages||[]).map(pkg=>launchPlan(pkg,Platform.OS));
         setPlans(['MONTHLY','ANNUAL'].map(type=>candidates.find(plan=>plan?.type===type)).filter(Boolean));
-      }).finally(()=>{if(active)setLoadingPlans(false);}):null;
+      }).finally(()=>{if(active)setLoadingPlans(false);});
       await Promise.allSettled([customer,offerings]);
     }).catch(()=>{if(active)setLoadingPlans(false);});
     (async()=>{
@@ -183,8 +183,10 @@ export function usePlus(privacyNoticeSeen){
       if(updatePurchase(customerInfo)==='inactive')setMessage('Mağaza onayı bekleniyor.');
     }),
     restore:()=>run('restore',async()=>{
-      if(!storeRef.current)throw Error('Mağazaya ulaşılamadı.');
-      const info=await storeRef.current.restorePurchases();
+      if(!privacyNoticeSeen||!purchaseAvailable)throw Error('Mağazaya ulaşılamadı.');
+      const store=storeRef.current||(!salesAvailable&&await purchaseStore());
+      if(!store)throw Error('Mağazaya ulaşılamadı.');
+      const info=await store.restorePurchases();
       const status=updatePurchase(info);
       if(status==='active')setMessage('Satın alımın doğrulandı. Plus özelliklerin açık.');
       if(status==='inactive')setMessage('Aktif Plus aboneliği bulunamadı. Satın alırken kullandığın mağaza hesabıyla giriş yaptığını kontrol et.');
