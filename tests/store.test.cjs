@@ -61,6 +61,41 @@ test('midnight counts both active days without double counting duration', t => {
   assert.equal(s.dashboard().totals[0].ms,42000);
 });
 
+test('completed one-off reviews cannot award points twice and late reminders use the stored time', t => {
+  const {store:s,id,sqlite}=fixture(t);
+  const once=s.addReviewTopic(id,1,'Fen');
+  const before=s.duriPoints();
+  s.completeReviewStep(once);
+  s.completeReviewStep(once);
+  assert.equal(s.duriPoints(),before+5);
+  const late=s.addReviewTopic(id,2,'Matematik');
+  sqlite.runSync('UPDATE reviews SET oneoff=0,base=0 WHERE id=?',late);
+  const earliest=Date.now()+3600000;
+  const due=s.completeReviewStep(late);
+  assert.ok(due>=earliest);
+  assert.equal(s.listReviews()[0].due,due);
+});
+
+test('failed Duri purchase rolls back the points charge', t => {
+  const {store:s,sqlite}=fixture(t);
+  s.awardPoints('test','test',100);
+  sqlite.execSync("CREATE TRIGGER reject_item BEFORE INSERT ON duri_items BEGIN SELECT RAISE(ABORT,'full'); END");
+  assert.throws(()=>s.buyDuriItem('cap','head',20),/full/);
+  assert.equal(s.duriPoints(),100);
+});
+
+test('exam deletion removes the key page and custom subject names do not collide with object keys', t => {
+  const {store:s,id}=fixture(t);
+  const exam=s.createExam({name:'Deneme 4',minutes:5,key:[{s:'constructor',a:'A'}],bookId:id});
+  s.setExamKeyPage(exam,4);
+  s.saveExamAnswers(exam,{0:'A'});
+  s.finishExam(exam);
+  assert.equal(s.examSubjectStats()[0].correct,1);
+  assert.equal(s.nextExamName(),'Deneme 5');
+  s.deleteExam(exam);
+  assert.equal(s.examKeyPage(exam),'');
+});
+
 test('idle recovery extends one session and satisfies a tagged goal', t => {
   const {store:s,id} = fixture(t);
   const now = +new Date(2026,10,11,12);

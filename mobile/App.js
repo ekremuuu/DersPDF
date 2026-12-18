@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import {requireOptionalNativeModule} from 'expo';
 import React,{startTransition,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {
-  AccessibilityInfo, Alert, Animated, BackHandler, Dimensions, Easing, Image, Keyboard, KeyboardAvoidingView, Modal,
+  AccessibilityInfo, Alert, Animated, AppState, BackHandler, Dimensions, Easing, Image, Keyboard, KeyboardAvoidingView, Modal,
   Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -1428,6 +1428,20 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const layout=useMemo(()=>tc===themes[theme]?LAYOUT_STYLES[theme]:makeLayout(tc),[tc,theme]);
 
   const [data,refresh]=useState(dashboard),[reader,setReader]=useState(null),[filter,setFilter]=useState('Tümü');
+  useEffect(()=>{
+    if(reader)return;
+    let timer;
+    function schedule(){
+      clearTimeout(timer);
+      if(AppState.currentState==='background')return;
+      const now=new Date();
+      if(new Date(now).setHours(0,0,0,0)!==data.dayStart)refresh(dashboard());
+      timer=setTimeout(schedule,now.setHours(24,0,0,0)-Date.now()+100);
+    }
+    schedule();
+    const sub=AppState.addEventListener('change',schedule);
+    return ()=>{clearTimeout(timer);sub.remove();};
+  },[reader,data.dayStart]);
   const [setupOpen,setSetupOpen]=useState(!data.onboarded);
   const [form,setForm]=useState(null),[asset,setAsset]=useState(null),[editingBook,setEditingBook]=useState(null);
   const [tour,setTour]=useState(null);

@@ -45,6 +45,8 @@ ensureColumn('plan_goals', 'reminder_time', "TEXT DEFAULT '19:00'");
 // Dizinler sütunlar eklendikten sonra kurulur (eski veritabanlarında book_id sonradan eklenir).
 db.execSync(`
   CREATE INDEX IF NOT EXISTS idx_sessions_end ON sessions ("end", start);
+  CREATE INDEX IF NOT EXISTS idx_sessions_recent ON sessions (start DESC) WHERE end>start;
+  CREATE INDEX IF NOT EXISTS idx_sessions_subject_end ON sessions (subject,end) WHERE end>start;
   CREATE INDEX IF NOT EXISTS idx_sessions_book ON sessions (book_id);
   CREATE INDEX IF NOT EXISTS idx_questions_book ON questions (book_id, solved);
   CREATE INDEX IF NOT EXISTS idx_reviews_due ON reviews (done, due);
@@ -188,14 +190,18 @@ function weekStartMs(now = Date.now()) {
 function computeStreak(now = Date.now()) {
   const day = new Date(now);
   day.setHours(0, 0, 0, 0);
-  let streak = 0, offset = 0, dayEnd = now;
+  let streak = 0, dayEnd = now;
+  let cursorEnd = Number.MAX_SAFE_INTEGER, cursorStart = Number.MAX_SAFE_INTEGER;
   function previousDay() {
     dayEnd = +day;
     day.setDate(day.getDate() - 1);
   }
   // Walk backwards until a whole day is missing. End times are exclusive.
   for (;;) {
-    const rows = db.getAllSync('SELECT start, end FROM sessions WHERE end > start AND start < ? ORDER BY end DESC, id DESC LIMIT 100 OFFSET ?', now, offset);
+    // Seek through idx_sessions_end instead of rescanning every previous page.
+    // Identical intervals cover the same days, so ties can be skipped at a page boundary.
+    const rows = db.getAllSync(`SELECT start, end FROM sessions WHERE end > start AND start < ?
+      AND (end,start) < (?,?) ORDER BY end DESC, start DESC LIMIT 100`, now, cursorEnd, cursorStart);
     for (const row of rows) {
       if (!streak && row.end <= +day) previousDay();
       if (row.end <= +day) return streak;
@@ -205,7 +211,9 @@ function computeStreak(now = Date.now()) {
       }
     }
     if (rows.length < 100) return streak;
-    offset += rows.length;
+    const last = rows[rows.length-1];
+    cursorEnd = last.end;
+    cursorStart = last.start;
   }
 }
 
@@ -351,9 +359,9 @@ export function duriMemory() {
   const last = db.getFirstSync('SELECT MAX(end) AS t FROM sessions WHERE end>start')?.t || 0;
   const weekAgo = now - 7 * day;
   const week = db.getAllSync('SELECT subject, SUM(end-start) AS ms FROM sessions WHERE end>? GROUP BY subject ORDER BY ms DESC', weekAgo);
-  const neglected = db.getAllSync(`SELECT subject FROM sessions
-    WHERE end>start AND subject IN (SELECT subject FROM plan_goals WHERE subject<>'+' AND minutes>0)
-    GROUP BY subject HAVING MAX(end)<=?`, now - 3 * day).map(r => r.subject);
+  const neglected = db.getAllSync(`SELECT DISTINCT g.subject FROM plan_goals g
+    WHERE g.subject<>'+' AND g.minutes>0 AND (SELECT MAX(s.end) FROM sessions s
+      WHERE s.subject=g.subject AND s.end>s.start)<=? ORDER BY g.subject`, now - 3 * day).map(r => r.subject);
   const reasons = questionStats(weekAgo);
   const topReason = reasons.solved.filter(r => r.reason).sort((a, b) => b.n - a.n)[0] || null;
   const topBook = db.getFirstSync(
@@ -456,6 +464,7 @@ export function dashboard() {
     reminders,
     duriBreak: getPref('duriBreak', null),
     streak: computeStreak(now),
+    dayStart: +midnight,
     todayDow,
     feedbackItems
   };
@@ -544,7 +553,7 @@ export function storeReviewDue(now) {
   const last = getPref('storeReviewRequestedAt', 0);
   if (now - last < 125 * 86400000) return false;
   const days = db.getAllSync(`SELECT DISTINCT date(end / 1000, 'unixepoch', 'localtime') AS day
-    FROM sessions WHERE end BETWEEN ? AND ? AND end-start >= 300000 LIMIT 3`, last, now);
+    FROM sessions WHERE end > ? AND end <= ? AND end-start >= 300000 LIMIT 3`, last, now);
   return days.length === 3;
 }
 export const markStoreReviewRequested = now => setPref('storeReviewRequestedAt', now);
@@ -619,7 +628,7 @@ export function activeReviewCount() {
 
 // Tekrar yapıldı: bir sonraki aralığa geç. Son adımdan sonra konu tamamlanır.
 export function completeReviewStep(id) {
-  const row = db.getFirstSync('SELECT base, step, COALESCE(oneoff,0) AS oneoff FROM reviews WHERE id=?', id);
+  const row = db.getFirstSync('SELECT base, step, COALESCE(oneoff,0) AS oneoff FROM reviews WHERE id=? AND done=0', id);
   if (!row) return null;
   const next = row.step + 1;
   awardPoints('review:' + id + ':' + next, 'review', 5);
@@ -627,8 +636,8 @@ export function completeReviewStep(id) {
     db.runSync('UPDATE reviews SET step=?, done=1 WHERE id=?', next, id);
     return null;
   }
-  const due = row.base + REVIEW_STEPS_DAYS[next] * DAY_MS;
-  db.runSync('UPDATE reviews SET step=?, due=? WHERE id=?', next, Math.max(due, Date.now() + 3600000), id);
+  const due = Math.max(row.base + REVIEW_STEPS_DAYS[next] * DAY_MS, Date.now() + 3600000);
+  db.runSync('UPDATE reviews SET step=?, due=? WHERE id=?', next, due, id);
   return due;
 }
 
@@ -675,7 +684,12 @@ export const runningExamForBook = bookId =>
   parseExam(db.getFirstSync("SELECT * FROM exam_papers WHERE book_id=? AND status='running' ORDER BY started DESC", bookId));
 export const listExams = () => db.getAllSync('SELECT * FROM exam_papers ORDER BY created DESC').map(parseExam);
 export const getExam = id => parseExam(db.getFirstSync('SELECT * FROM exam_papers WHERE id=?', id));
-export const deleteExam = id => db.runSync('DELETE FROM exam_papers WHERE id=?', id);
+export function deleteExam(id) {
+  db.withTransactionSync(()=>{
+    db.runSync('DELETE FROM exam_papers WHERE id=?', id);
+    db.runSync('DELETE FROM prefs WHERE key=?', 'examKeyPage:' + id);
+  });
+}
 
 // Cevap anahtarının PDF'teki sayfası (ops.): kontrol sırasında okuyucu oraya gider.
 export const examKeyPage = id => getPref('examKeyPage:' + id, '');
@@ -700,7 +714,7 @@ export const subjectKey = s => (s || 'Genel').trim().toLocaleLowerCase('tr');
 // Sıradaki otomatik deneme adı: "Deneme N" içindeki en büyük N + 1.
 export function nextExamName() {
   let max = 0;
-  for (const e of listExams()) {
+  for (const e of db.getAllSync('SELECT name FROM exam_papers')) {
     const m = /^Deneme (\d+)$/.exec((e.name || '').trim());
     if (m) max = Math.max(max, Number(m[1]));
   }
@@ -708,7 +722,7 @@ export function nextExamName() {
 }
 
 export function scoreExam(key, answers) {
-  const bySubject = {};
+  const bySubject = Object.create(null);
   let correct = 0, wrong = 0, blank = 0, unscored = 0;
   key.forEach((k, i) => {
     const subject = (k.s || 'Genel').trim();
@@ -738,7 +752,7 @@ export function finishExam(id) {
 
 // Bitmiş denemelerin ders bazlı toplamı.
 export function examSubjectStats() {
-  const totals = {};
+  const totals = Object.create(null);
   for (const e of listExams()) {
     if (e.status !== 'done' || !e.result) continue;
     for (const r of e.result.subjects) {
@@ -754,7 +768,7 @@ export function examSubjectStats() {
 export function recapData(sinceMs, untilMs = Date.now()) {
   const sessions = db.getAllSync('SELECT subject, book_id AS bookId, start, end FROM sessions WHERE end>? AND start<?', sinceMs, untilMs);
   let total = 0;
-  const bySubject = {}, byBook = {}, byHour = new Array(24).fill(0), days = new Set();
+  const bySubject = Object.create(null), byBook = Object.create(null), byHour = new Array(24).fill(0), days = new Set();
   for (const s of sessions) {
     const a = Math.max(s.start, sinceMs), b = Math.min(s.end, untilMs);
     const ms = Math.max(0, b - a);
@@ -796,12 +810,14 @@ export const duriItems = () => db.getAllSync('SELECT id, slot, equipped FROM dur
 export function buyDuriItem(id, slot, price) {
   if (db.getFirstSync('SELECT id FROM duri_items WHERE id=?', id)) return false;
   if (duriPoints() < price) return false;
-  awardPoints('buy:' + id, 'buy', -price);
-  db.runSync('INSERT INTO duri_items (id,slot,equipped,bought) VALUES (?,?,0,?)', id, slot, Date.now());
+  db.withTransactionSync(()=>{
+    awardPoints('buy:' + id, 'buy', -price);
+    db.runSync('INSERT INTO duri_items (id,slot,equipped,bought) VALUES (?,?,0,?)', id, slot, Date.now());
+  });
   return true;
 }
 
 export function equipDuriItem(id, slot, on) {
-  if (on) db.runSync('UPDATE duri_items SET equipped=0 WHERE slot=?', slot);
-  db.runSync('UPDATE duri_items SET equipped=? WHERE id=?', on ? 1 : 0, id);
+  db.runSync(`UPDATE duri_items SET equipped=CASE WHEN id=? THEN ? ELSE 0 END
+    WHERE slot=? AND (id=? OR (?=1 AND equipped=1))`, id, on?1:0, slot, id, on?1:0);
 }
