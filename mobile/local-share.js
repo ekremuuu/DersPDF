@@ -1,3 +1,5 @@
+import {useEffect, useRef, useState} from 'react';
+import {AppState} from 'react-native';
 import Constants from 'expo-constants';
 import { fetch } from 'expo/fetch';
 import { File, Paths } from 'expo-file-system';
@@ -24,18 +26,61 @@ function relay(link){
   return 'http://'+localHost(host)+'/derspdf/books';
 }
 
-export async function localShareLink(file,name,onProgress,signal){
-  const endpoint=relay(Linking.createURL('kitap'));
-  let lastUpdate=0;
-  const result=await file.upload(endpoint,{signal,headers:{'Content-Type':'application/pdf'},onProgress:event=>{
-    if(Date.now()-lastUpdate<200&&event.bytesSent!==event.totalBytes)return;
-    lastUpdate=Date.now();
-    onProgress?.(event);
-  }});
-  if(result.status===415)throw Error('Seçilen dosyanın PDF biçimini kontrol et.');
-  if(result.status!==201)throw Error('Yerel paylaşım sunucusuna ulaşılamadı.');
-  const {id}=JSON.parse(result.body);
-  return Linking.createURL('kitap',{queryParams:{id,name}});
+// The screen owns the controller even after the upload finishes.
+export function useQrShare(){
+  const [link,setLink]=useState('');
+  const owner=useRef(null);
+  function stop(){
+    owner.current?.abort();
+    owner.current=null;
+    setLink('');
+  }
+  useEffect(()=>{
+    const sub=AppState.addEventListener('change',state=>{
+      if(state!=='active'&&owner.current)stop();
+    });
+    return ()=>{sub.remove();owner.current?.abort();owner.current=null;};
+  },[]);
+  function begin(){
+    stop();
+    owner.current=new AbortController();
+    return owner.current;
+  }
+  async function publish(file,name,onProgress,signal){
+    if(signal.aborted)return;
+    const endpoint=relay(Linking.createURL('kitap'));
+    const response=await fetch(endpoint,{method:'POST',headers:{'X-DersPDF-Session':'1'},redirect:'error',signal});
+    if(response.status!==201)throw Error('Yerel QR sunucusunu güncelleyip yeniden başlat.');
+    const {id,token}=await response.json();
+    if(!/^[a-f0-9-]{36}$/.test(id)||!token)throw Error('Geçersiz QR oturumu.');
+    const url=endpoint+'/'+id;
+    const headers={'X-DersPDF-Token':token};
+    let timer,pending=false;
+    function release(){
+      clearInterval(timer);
+      fetch(url,{method:'DELETE',headers,redirect:'error'}).catch(()=>{});
+    }
+    if(signal.aborted){release();return;}
+    signal.addEventListener('abort',release,{once:true});
+    timer=setInterval(async()=>{
+      if(signal.aborted||pending)return;
+      if(AppState.currentState!=='active'){stop();return;}
+      pending=true;
+      const ping=new AbortController();
+      const timeout=setTimeout(()=>ping.abort(),4000);
+      try{
+        const result=await fetch(url,{method:'POST',headers,redirect:'error',signal:ping.signal});
+        if(result.status!==204&&!signal.aborted)stop();
+      }catch{
+        if(!signal.aborted)stop();
+      }finally{clearTimeout(timeout);pending=false;}
+    },5000);
+    const result=await file.upload(url,{httpMethod:'PUT',signal,headers:{...headers,'Content-Type':'application/pdf'},onProgress});
+    if(result.status===415)throw Error('Seçilen dosyanın PDF biçimini kontrol et.');
+    if(result.status!==201)throw Error('Yerel paylaşım sunucusuna ulaşılamadı.');
+    if(!signal.aborted)setLink(Linking.createURL('kitap',{queryParams:{id,name}}));
+  }
+  return {link,begin,stop,publish};
 }
 
 class ShareError extends Error {}

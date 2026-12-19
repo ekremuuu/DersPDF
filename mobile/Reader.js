@@ -7,7 +7,7 @@ import { loadReaderHtml,readPdfChunk,cacheThumbnail,missingThumbnails } from './
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import * as Picker from 'expo-document-picker';
-import { localShareLink } from './local-share';
+import { useQrShare } from './local-share';
 import { TransferProgress } from './book-transfer';
 import QRCode from 'react-native-qrcode-svg';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
@@ -363,7 +363,9 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
 
   // Share state
   const shareRequest=useRef(null);
-  const [sharing,setSharing]=useState(false),[marked,setMarked]=useState(true),[link,setLink]=useState(''),[busy,setBusy]=useState(false);
+  const [sharing,setSharing]=useState(false),[marked,setMarked]=useState(true),[busy,setBusy]=useState(false);
+  const qrShare=useQrShare();
+  const link=qrShare.link;
   const [shareProgress,setShareProgress]=useState(null);
   const [scrollBadge,setScrollBadge]=useState(false);
 
@@ -1129,7 +1131,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
         for(const k of m.removed||[]){delete pages[k];delete inkPageStr.current[k];}
         annotationsRef.current={...cur,v:2,pages,...(m.archive!==undefined?{archive:m.archive}:{})};
       }else annotationsRef.current=m.data;
-      saveInkSoon();setLink('');
+      saveInkSoon();if(link)qrShare.stop();
       if(typeof m.canUndo==='boolean')setCanUndo(m.canUndo);
       if(typeof m.canRedo==='boolean')setCanRedo(m.canRedo);
     }
@@ -1179,6 +1181,7 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
   }
 
   function closeShare(){
+    qrShare.stop();
     shareRequest.current?.abort();
     shareRequest.current=null;
     setBusy(false);
@@ -1188,12 +1191,13 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
 
   async function share(qr){
     if(shareRequest.current)return;
-    const request=new AbortController();
+    if(!qr)qrShare.stop();
+    const request=qr?qrShare.begin():new AbortController();
     shareRequest.current=request;
     const {signal}=request;
     const checkCancelled=()=>{if(signal.aborted)throw Error('İptal edildi.');};
     setBusy(true);
-    if(qr){setLink('');setShareProgress({});}
+    if(qr)setShareProgress({});
     let annotatedCopy=null;
     try{
       let file=fileFor(book.id);
@@ -1221,14 +1225,16 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
       }
       assertShareable(file);
       if(qr){
-        const url=await localShareLink(file,book.name,({bytesSent,totalBytes})=>{
+        await qrShare.publish(file,book.name,({bytesSent,totalBytes})=>{
           if(!signal.aborted)setShareProgress({received:bytesSent,total:totalBytes});
         },signal);
         checkCancelled();
-        setLink(url);
       }else await Sharing.shareAsync(file.uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf'});
     }catch(e){
-      if(!signal.aborted)Alert.alert('Paylaşım tamamlanamadı',e.message);
+      if(!signal.aborted){
+        if(qr)qrShare.stop();
+        Alert.alert('Paylaşım tamamlanamadı',e.message);
+      }
     }finally{
       try{if(annotatedCopy?.exists)annotatedCopy.delete();}catch{}
       if(shareRequest.current===request){
@@ -2145,10 +2151,10 @@ export default function Reader({book,back,returningFromDuriBreak,onDuriReturn,pl
           </View>
           <View style={[s.book,r.shareBook]}><Cover seed={book.name.length}/><View style={r.bookInfo}><Text style={s.bookTitle}>{book.name}</Text><Text style={s.meta}>{subjectLabel}</Text></View></View>
           <View style={r.versions}><Text style={s.field}>Paylaşılacak sürüm</Text>
-            <View style={s.row}>{[true,false].map(v=><Button key={String(v)} selected={marked===v} icon={v?PenLine:FileIcon} title={v?'Çizimlerimle':'Temiz Kopya'} disabled={busy} onPress={()=>{setMarked(v);setLink('');}}/>)}</View>
+            <View style={s.row}>{[true,false].map(v=><Button key={String(v)} selected={marked===v} icon={v?PenLine:FileIcon} title={v?'Çizimlerimle':'Temiz Kopya'} disabled={busy} onPress={()=>{setMarked(v);qrShare.stop();}}/>)}</View>
           </View>
           {shareProgress&&<TransferProgress upload {...shareProgress}/>}
-          {!!link&&<EntryMotion style={r.qrCard}><View style={r.qrCode}><QRCode value={link} size={160} quietZone={12}/></View><Text style={[s.meta,r.center]}>Aynı Wi-Fi ağındaki arkadaşın QR kodu okutup açabilir.</Text></EntryMotion>}
+          {!!link&&<EntryMotion style={r.qrCard}><View style={r.qrCode}><QRCode value={link} size={160} quietZone={12}/></View><Text style={[s.meta,r.center]}>İndirme bitene kadar bu ekranı açık tut. Yalnızca güvendiğin Wi-Fi ağında paylaş.</Text></EntryMotion>}
           <View style={r.shareActions}>
             <Button title={busy?'Hazırlanıyor…':'QR ile paylaş'} icon={QrCode} primary disabled={busy||!page} onPress={()=>share(true)}/>
             <Button title={busy?'Hazırlanıyor…':'PDF olarak gönder'} icon={Share2} disabled={busy||!page} onPress={()=>share(false)}/>

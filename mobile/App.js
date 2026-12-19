@@ -19,7 +19,7 @@ import { inManualOrder, moveShelfBook } from './shelf-order.cjs';
 import QRCode from 'react-native-qrcode-svg';
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import Reader from './Reader';
-import { localShareLink } from './local-share';
+import { useQrShare } from './local-share';
 import { TransferProgress,useBookReceiver } from './book-transfer';
 import { BookCoverCapture } from './BookCoverCapture';
 import { duriLine, nextDuriVariant, rollEasterEgg } from './duri-dialogue';
@@ -62,7 +62,7 @@ import {
 
 const legalConfig=Constants.expoConfig?.extra?.derspdfLegal||{};
 const policies=resolvePolicies(legalConfig);
-const privacyNoticeVersion=5;
+const privacyNoticeVersion=6;
 const CORE_SUBJECTS=['Matematik','Türkçe'];
 const PRESET_SUBJECTS=['Matematik','Türkçe','Fizik','Kimya','Biyoloji','Tarih','Coğrafya','Edebiyat','İngilizce','Geometri','Felsefe','Din Kültürü','Almanca'];
 const LIBRARY_SORTS=[
@@ -1486,7 +1486,8 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
   const [optCoverPage,setOptCoverPage]=useState(1);
   const [shareBook,setShareBook]=useState(null);
   const [shareMarked,setShareMarked]=useState(true);
-  const [shareLink,setShareLink]=useState('');
+  const qrShare=useQrShare();
+  const shareLink=qrShare.link;
   const homeShareRequest=useRef(null);
   const [shareBusy,setShareBusy]=useState(false);
   const [shareProgress,setShareProgress]=useState(null);
@@ -2254,11 +2255,12 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
     haptic.tap();
     setShareBook(b);
     setShareMarked(true);
-    setShareLink('');
+    qrShare.stop();
     setShareBusy(false);
   }
 
   function closeHomeShare(){
+    qrShare.stop();
     homeShareRequest.current?.abort();
     homeShareRequest.current=null;
     setShareBusy(false);
@@ -2268,13 +2270,14 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
 
   async function executeHomeShare(qr){
     if(!shareBook||homeShareRequest.current)return;
-    const request=new AbortController();
+    if(!qr)qrShare.stop();
+    const request=qr?qrShare.begin():new AbortController();
     homeShareRequest.current=request;
     const {signal}=request;
     let annotatedCopy;
     const checkCancelled=()=>{if(signal.aborted)throw Error('İptal edildi.');};
     setShareBusy(true);
-    if(qr){setShareLink('');setShareProgress({});}
+    if(qr)setShareProgress({});
     try{
       let file=fileFor(shareBook.id);
       const state=bookAnnotationsState(shareBook.id);
@@ -2296,17 +2299,19 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
       }
       assertShareable(file);
       if(qr){
-        const link=await localShareLink(file,shareBook.name,({bytesSent,totalBytes})=>{
+        await qrShare.publish(file,shareBook.name,({bytesSent,totalBytes})=>{
           if(!signal.aborted)setShareProgress({received:bytesSent,total:totalBytes});
         },signal);
         checkCancelled();
         haptic.success();
-        setShareLink(link);
       }else{
         await Sharing.shareAsync(file.uri,{mimeType:'application/pdf',UTI:'com.adobe.pdf'});
       }
     }catch(e){
-      if(!signal.aborted)Alert.alert('Paylaşım tamamlanamadı',e.message);
+      if(!signal.aborted){
+        if(qr)qrShare.stop();
+        Alert.alert('Paylaşım tamamlanamadı',e.message);
+      }
     }finally{
       try{if(annotatedCopy?.exists)annotatedCopy.delete();}catch{}
       if(homeShareRequest.current===request){
@@ -3207,18 +3212,18 @@ function Home({theme,readerColors,onChangeTheme,onPreviewSplash,setupCovered,plu
               <View style={ts.row}>
                 {[true,false].map(v=><Button key={String(v)} selected={shareMarked===v} icon={v?PenLine:FileIcon}
                   title={v?'Çizimlerimle':'Temiz Kopya'} hapticType="pick" disabled={shareBusy}
-                  onPress={()=>{setShareMarked(v);setShareLink('');}}/>)}
+                  onPress={()=>{setShareMarked(v);qrShare.stop();}}/>)}
               </View>
             </View>
 
             {shareProgress&&<TransferProgress upload {...shareProgress}/>}
             {!!shareLink&&<EntryMotion style={layout.qrCard}>
               <View style={layout.qrBox}><QRCode value={shareLink} size={156} quietZone={10}/></View>
-              <Text style={[ts.meta,layout.center]}>Aynı Wi-Fi ağında 1 saat geçerli. Yalnızca güvendiğin ağlarda paylaş.</Text>
+              <Text style={[ts.meta,layout.center]}>İndirme bitene kadar bu ekranı açık tut. Yalnızca güvendiğin Wi-Fi ağında paylaş.</Text>
             </EntryMotion>}
 
             <View style={ts.row}>
-              <Button title={shareBusy?'Hazırlanıyor…':'QR ile paylaş · 1 saat'} icon={QrCode} primary disabled={shareBusy} onPress={()=>executeHomeShare(true)}/>
+              <Button title={shareBusy?'Hazırlanıyor…':'QR ile paylaş'} icon={QrCode} primary disabled={shareBusy} onPress={()=>executeHomeShare(true)}/>
               <Button title="PDF olarak gönder" icon={Share2} disabled={shareBusy} onPress={()=>executeHomeShare(false)}/>
             </View>
 
