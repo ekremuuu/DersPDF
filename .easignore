@@ -8,6 +8,8 @@ derspdf-plus.sqlite*
 
 .agents/
 .claude/
+.codex/
+graphify-out/
 prototype-web/
 /ios/
 android/.gradle/

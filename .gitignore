@@ -1,6 +1,7 @@
 node_modules/
 .expo/
 dist/
+graphify-out/
 mobile/pdf.reader
 .env
 .env.*
