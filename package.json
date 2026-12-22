@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "start": "expo start",
+    "postinstall": "node scripts/expo-go-tunnel.cjs",
     "android": "expo run:android",
     "ios": "expo run:ios"
   },
