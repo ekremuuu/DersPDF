@@ -3,6 +3,7 @@ import {change,checkInviteInput,clean,empty} from './invite.cjs';
 import { useCallback,useEffect,useRef,useState } from 'react';
 import { AppState,Linking,Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
+import Constants from 'expo-constants';
 import { storePlusStatus } from './store-entitlement.cjs';
 import { adsAvailable, playRewardedAd, purchaseAvailable, purchaseStore, salesAvailable } from './plus-services';
 import { completeVideo, readVideoReward, videoReward } from './video-reward.cjs';
@@ -18,6 +19,7 @@ function inviteRelease(){
 }
 
 export function usePlus(privacyNoticeSeen){
+  const previewAvailable=__DEV__||Constants.expoConfig?.extra?.derspdfTestPlusPreview===true;
   const key='derspdf.invites.v1';
   const [saved,setSaved]=useState(null);
   const [storePlus,setStorePlus]=useState(false);
@@ -168,10 +170,10 @@ export function usePlus(privacyNoticeSeen){
       }
     }),
     active:storePlus||inviteRemaining>0||rewardActive||preview,storePlus,rewardRemaining:remaining,rewardUntil:reward.until,rewardWait:wait,rewardProgress:reward.progress,
-    preview,previewUntil,plans,loadingPlans,busy,message,
+    preview,previewUntil,previewAvailable,plans,loadingPlans,busy,message,
     purchaseAvailable,salesAvailable,adsAvailable,rewardReady,
     togglePreview:()=>{
-      if(!__DEV__)return;
+      if(!previewAvailable)return;
       const start=Date.now();
       setNow(start);
       setPreviewUntil(preview?0:start+14*86400000);

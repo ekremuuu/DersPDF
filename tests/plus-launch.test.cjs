@@ -64,7 +64,7 @@ test('RevenueCat waits for notice and only starts on explicit restore when sales
   const { code } = transformFileSync(require.resolve('../mobile/use-plus'), {
     plugins: ['@babel/plugin-transform-modules-commonjs'],
   });
-  async function mount(privacyNoticeSeen, salesAvailable=false) {
+  async function mount(privacyNoticeSeen, salesAvailable=false, testPreview=false) {
     const calls = [];
     const effects = [];
     const sdk = {
@@ -82,13 +82,14 @@ test('RevenueCat waits for notice and only starts on explicit restore when sales
       },
       'react-native': { Platform: { OS: 'ios' }, AppState: { addEventListener: () => ({ remove() {} }) } },
       'expo-secure-store': { getItemAsync: async () => null },
+      'expo-constants': { expoConfig: { extra: { derspdfTestPlusPreview:testPreview } } },
       './plus-services': {
         purchaseAvailable: true,
         salesAvailable,
         async purchaseStore() { calls.push('configure'); return sdk; },
       },
     };
-    const context = { exports: {}, require: id => dependencies[id] || require('../mobile/' + id.slice(2)) };
+    const context = { exports: {}, __DEV__:false, require: id => dependencies[id] || require('../mobile/' + id.slice(2)) };
     vm.runInNewContext(code, context);
     const plus = context.exports.usePlus(privacyNoticeSeen);
     effects.forEach(effect => effect());
@@ -99,9 +100,11 @@ test('RevenueCat waits for notice and only starts on explicit restore when sales
   assert.equal(await before.plus.restore(), false);
   assert.deepEqual(before.calls, []);
   const after = await mount(true);
+  assert.equal(after.plus.previewAvailable,false);
   assert.deepEqual(after.calls, []);
   assert.equal(await after.plus.restore(), true);
   assert.deepEqual(after.calls, ['configure', 'restore']);
   const open = await mount(true,true);
   assert.deepEqual(open.calls, ['configure', 'customer', 'offers']);
+  assert.equal((await mount(true,false,true)).plus.previewAvailable,true);
 });

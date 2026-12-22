@@ -547,7 +547,7 @@ export function PlusScreen({plus,onBack,onEditTheme,onLegal}){
 
       <ScrollView keyboardShouldPersistTaps="handled" style={{flex:1}} contentContainerStyle={{flexGrow:1}}
         bounces={false} alwaysBounceVertical={false} overScrollMode="never" contentInsetAdjustmentBehavior="never">
-      {__DEV__&&<Pressable accessibilityRole="button" accessibilityState={{selected:preview}} onPress={plus.togglePreview}
+      {plus.previewAvailable&&<Pressable accessibilityRole="button" accessibilityState={{selected:preview}} onPress={plus.togglePreview}
         style={({pressed})=>[ps.devBtn,{minHeight:44,justifyContent:'center',marginBottom:8,backgroundColor:preview?'#392567':'#FFD05F',opacity:pressed?0.75:1}]}>
         <Text style={[ps.ghostText,{fontSize:15,color:preview?'#FFF':'#291D35'}]}>{preview?'Plus testini kapat':'14 günlük Plus’ı dene'}</Text>
       </Pressable>}

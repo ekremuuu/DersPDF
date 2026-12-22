@@ -10,6 +10,7 @@ module.exports = ({config})=>{
       ...config.extra,
       derspdfLegal:legal,
       derspdfTestReset:process.env.DERSPDF_TEST_RESET==='true'&&process.env.EAS_BUILD_PROFILE!=='production',
+      derspdfTestPlusPreview:process.env.DERSPDF_TEST_PLUS_PREVIEW==='true'&&process.env.EAS_BUILD_PROFILE!=='production',
       derspdfPlusSales:legalReady&&process.env.DERSPDF_ENABLE_PLUS_SALES==='true',
       derspdfTestAds:process.env.DERSPDF_TEST_ADS==='true'&&process.env.EAS_BUILD_PROFILE!=='production',
       derspdfAds:{
